@@ -1,5 +1,7 @@
 // js/ui/processor/financeCommands.js
 // Handles financial commands for reports, transactions, and analysis
+const validator = require('../../utils/validator');
+const formatter = require('../../utils/formatter');
 
 /**
  * FinanceCommands - Module for processing financial commands
@@ -79,41 +81,41 @@ class FinanceCommands {
       
       // Today's summary
       this.game.notificationManager.info("--- Today ---");
-      this.game.notificationManager.info(`Revenue: €${venue.finances.dailyRevenue.toFixed(2)}`);
-      this.game.notificationManager.info(`Expenses: €${venue.finances.dailyExpenses.toFixed(2)}`);
+      this.game.notificationManager.info(`Revenue: ${formatter.formatCurrency(venue.finances.dailyRevenue)}`);
+      this.game.notificationManager.info(`Expenses: ${formatter.formatCurrency(venue.finances.dailyExpenses)}`);
       const dailyProfit = venue.finances.dailyRevenue - venue.finances.dailyExpenses;
-      this.game.notificationManager.info(`Profit: €${dailyProfit.toFixed(2)}`);
+      this.game.notificationManager.info(`Profit: ${formatter.formatCurrency(dailyProfit)}`);
       
       // This week's summary
       this.game.notificationManager.info("--- This Week ---");
-      this.game.notificationManager.info(`Revenue: €${venue.finances.weeklyRevenue.toFixed(2)}`);
-      this.game.notificationManager.info(`Expenses: €${venue.finances.weeklyExpenses.toFixed(2)}`);
+      this.game.notificationManager.info(`Revenue: ${formatter.formatCurrency(venue.finances.weeklyRevenue)}`);
+      this.game.notificationManager.info(`Expenses: ${formatter.formatCurrency(venue.finances.weeklyExpenses)}`);
       const weeklyProfit = venue.finances.weeklyRevenue - venue.finances.weeklyExpenses;
-      this.game.notificationManager.info(`Profit: €${weeklyProfit.toFixed(2)}`);
+      this.game.notificationManager.info(`Profit: ${formatter.formatCurrency(weeklyProfit)}`);
       
       // This month's summary
       this.game.notificationManager.info("--- This Month ---");
-      this.game.notificationManager.info(`Revenue: €${venue.finances.monthlyRevenue.toFixed(2)}`);
-      this.game.notificationManager.info(`Expenses: €${venue.finances.monthlyExpenses.toFixed(2)}`);
+      this.game.notificationManager.info(`Revenue: ${formatter.formatCurrency(venue.finances.monthlyRevenue)}`);
+      this.game.notificationManager.info(`Expenses: ${formatter.formatCurrency(venue.finances.monthlyExpenses)}`);
       const monthlyProfit = venue.finances.monthlyRevenue - venue.finances.monthlyExpenses;
-      this.game.notificationManager.info(`Profit: €${monthlyProfit.toFixed(2)}`);
+      this.game.notificationManager.info(`Profit: ${formatter.formatCurrency(monthlyProfit)}`);
       
       // Fixed costs
       this.game.notificationManager.info("--- Fixed Costs ---");
-      this.game.notificationManager.info(`Monthly Rent: €${venue.finances.rentPerMonth.toFixed(2)}`);
+      this.game.notificationManager.info(`Monthly Rent: ${formatter.formatCurrency(venue.finances.rentPerMonth)}`);
       
       // Calculate staff costs
       let staffCosts = 0;
       if (this.game.staffManager) {
         staffCosts = this.game.staffManager.getStaffCost(venue.id);
       }
-      this.game.notificationManager.info(`Weekly Staff Wages: €${staffCosts.toFixed(2)}`);
+      this.game.notificationManager.info(`Weekly Staff Wages: ${formatter.formatCurrency(staffCosts)}`);
       
       // Daily utility expenses
-      this.game.notificationManager.info(`Daily Utilities: €${venue.finances.utilityExpensePerDay.toFixed(2)}`);
+      this.game.notificationManager.info(`Daily Utilities: ${formatter.formatCurrency(venue.finances.utilityExpensePerDay)}`);
       
       // Cash on hand
-      this.game.notificationManager.info(`\nCash on hand: €${this.game.state.player.cash.toFixed(2)}`);
+      this.game.notificationManager.info(`\nCash on hand: ${formatter.formatCurrency(this.game.state.player.cash)}`);
       
       return true;
     }
@@ -224,17 +226,17 @@ class FinanceCommands {
       
       // Summary
       this.game.notificationManager.info("--- Summary ---");
-      this.game.notificationManager.info(`Revenue: €${report.revenue.toFixed(2)}`);
-      this.game.notificationManager.info(`Expenses: €${report.expenses.toFixed(2)}`);
-      this.game.notificationManager.info(`Profit: €${report.profit.toFixed(2)}`);
-      this.game.notificationManager.info(`Profit Margin: ${report.profitMargin.toFixed(2)}%`);
+      this.game.notificationManager.info(`Revenue: ${formatter.formatCurrency(report.revenue)}`);
+      this.game.notificationManager.info(`Expenses: ${formatter.formatCurrency(report.expenses)}`);
+      this.game.notificationManager.info(`Profit: ${formatter.formatCurrency(report.profit)}`);
+      this.game.notificationManager.info(`Profit Margin: ${formatter.formatPercentage(report.profitMargin)}`);
       
       // Revenue breakdown
       if (report.revenueBreakdown && Object.keys(report.revenueBreakdown).length > 0) {
         this.game.notificationManager.info("--- Revenue Breakdown ---");
         Object.entries(report.revenueBreakdown).forEach(([category, amount]) => {
-          const percentage = (amount / report.revenue * 100).toFixed(1);
-          this.game.notificationManager.info(`${this.formatCategory(category)}: €${amount.toFixed(2)} (${percentage}%)`);
+          const percentage = (amount / report.revenue * 100);
+          this.game.notificationManager.info(`${this.formatCategory(category)}: ${formatter.formatCurrency(amount)} (${formatter.formatPercentage(percentage)})`);
         });
       }
       
@@ -242,8 +244,8 @@ class FinanceCommands {
       if (report.expenseBreakdown && Object.keys(report.expenseBreakdown).length > 0) {
         this.game.notificationManager.info("--- Expense Breakdown ---");
         Object.entries(report.expenseBreakdown).forEach(([category, amount]) => {
-          const percentage = (amount / report.expenses * 100).toFixed(1);
-          this.game.notificationManager.info(`${this.formatCategory(category)}: €${amount.toFixed(2)} (${percentage}%)`);
+          const percentage = (amount / report.expenses * 100);
+          this.game.notificationManager.info(`${this.formatCategory(category)}: ${formatter.formatCurrency(amount)} (${formatter.formatPercentage(percentage)})`);
         });
       }
       
@@ -255,7 +257,7 @@ class FinanceCommands {
         for (let i = 1; i <= 12; i++) {
           const monthData = report.monthlyData[i];
           if (monthData) {
-            this.game.notificationManager.info(`${monthNames[i-1]}: Revenue: €${monthData.revenue.toFixed(2)} | Profit: €${monthData.profit.toFixed(2)}`);
+            this.game.notificationManager.info(`${monthNames[i-1]}: Revenue: ${formatter.formatCurrency(monthData.revenue)} | Profit: ${formatter.formatCurrency(monthData.profit)}`);
           }
         }
       }
@@ -263,8 +265,8 @@ class FinanceCommands {
       // Operational stats
       this.game.notificationManager.info("--- Operations ---");
       this.game.notificationManager.info(`Customers Served: ${report.customerCount}`);
-      this.game.notificationManager.info(`Popularity: ${report.popularity.toFixed(1)}%`);
-      this.game.notificationManager.info(`Customer Satisfaction: ${report.customerSatisfaction.toFixed(1)}%`);
+      this.game.notificationManager.info(`Popularity: ${formatter.formatPercentage(report.popularity)}`);
+      this.game.notificationManager.info(`Customer Satisfaction: ${formatter.formatPercentage(report.customerSatisfaction)}`);
     }
   
     /**
@@ -293,14 +295,7 @@ class FinanceCommands {
         return false;
       }
       
-      // Parse count argument
-      let count = 10; // Default
-      if (args.length > 0) {
-        const parsedCount = parseInt(args[0], 10);
-        if (!isNaN(parsedCount) && parsedCount > 0) {
-          count = Math.min(50, parsedCount); // Cap at 50
-        }
-      }
+      const count = validator.validateNumber(parseInt(args[0], 10), 1, 50, 10);
       
       // Get recent transactions
       const transactions = this.game.financialManager.transactionManager.getTransactions(
@@ -333,12 +328,13 @@ class FinanceCommands {
       
       // Display transactions
       recentTransactions.forEach(transaction => {
-        const date = `${transaction.date.month}/${transaction.date.day} ${transaction.date.hour}:${transaction.date.minute.toString().padStart(2, '0')}`;
+        const date = formatter.formatDate(transaction.date.year, transaction.date.month, transaction.date.day);
+        const time = formatter.formatTime(transaction.date.hour, transaction.date.minute);
         const type = transaction.type === 'revenue' ? '+' : '-';
         const category = this.formatCategory(transaction.category);
         const subcategory = transaction.subcategory ? ` (${this.formatCategory(transaction.subcategory)})` : '';
         
-        this.game.notificationManager.info(`${date} ${type}€${transaction.amount.toFixed(2)} - ${category}${subcategory}`);
+        this.game.notificationManager.info(`${date} ${time} ${type}${formatter.formatCurrency(transaction.amount)} - ${category}${subcategory}`);
         
         // Show item details if available
         if (transaction.item) {
@@ -386,12 +382,12 @@ class FinanceCommands {
       
       // Show each category
       Object.entries(expenses).forEach(([category, amount]) => {
-        const percentage = (amount / totalExpenses * 100).toFixed(1);
-        this.game.notificationManager.info(`${this.formatCategory(category)}: €${amount.toFixed(2)} (${percentage}%)`);
+        const percentage = (amount / totalExpenses * 100);
+        this.game.notificationManager.info(`${this.formatCategory(category)}: ${formatter.formatCurrency(amount)} (${formatter.formatPercentage(percentage)})`);
       });
       
       // Show total
-      this.game.notificationManager.info(`\nTotal Monthly Expenses: €${totalExpenses.toFixed(2)}`);
+      this.game.notificationManager.info(`\nTotal Monthly Expenses: ${formatter.formatCurrency(totalExpenses)}`);
       
       return true;
     }
@@ -439,12 +435,12 @@ class FinanceCommands {
       
       // Show each category
       Object.entries(revenueByCategory).forEach(([category, amount]) => {
-        const percentage = (amount / totalRevenue * 100).toFixed(1);
-        this.game.notificationManager.info(`${this.formatCategory(category)}: €${amount.toFixed(2)} (${percentage}%)`);
+        const percentage = (amount / totalRevenue * 100);
+        this.game.notificationManager.info(`${this.formatCategory(category)}: ${formatter.formatCurrency(amount)} (${formatter.formatPercentage(percentage)})`);
       });
       
       // Show total
-      this.game.notificationManager.info(`\nTotal Monthly Revenue: €${totalRevenue.toFixed(2)}`);
+      this.game.notificationManager.info(`\nTotal Monthly Revenue: ${formatter.formatCurrency(totalRevenue)}`);
       
       // Show top-selling items if available
       const topItems = this.game.customerManager?.orders?.getMostPopularItems(this.game.state.currentVenue.id);
@@ -490,7 +486,7 @@ class FinanceCommands {
         this.game.notificationManager.info("--- Drinks ---");
         
         profitability.drinks.forEach(item => {
-          this.game.notificationManager.info(`${item.name}: Cost: €${item.costPrice.toFixed(2)} | Price: €${item.sellPrice.toFixed(2)} | Profit: €${item.profit.toFixed(2)} | Margin: ${item.profitMargin.toFixed(1)}%`);
+          this.game.notificationManager.info(`${item.name}: Cost: ${formatter.formatCurrency(item.costPrice)} | Price: ${formatter.formatCurrency(item.sellPrice)} | Profit: ${formatter.formatCurrency(item.profit)} | Margin: ${formatter.formatPercentage(item.profitMargin)}`);
         });
       }
       
@@ -499,7 +495,7 @@ class FinanceCommands {
         this.game.notificationManager.info("\n--- Food ---");
         
         profitability.food.forEach(item => {
-          this.game.notificationManager.info(`${item.name}: Cost: €${item.costPrice.toFixed(2)} | Price: €${item.sellPrice.toFixed(2)} | Profit: €${item.profit.toFixed(2)} | Margin: ${item.profitMargin.toFixed(1)}%`);
+          this.game.notificationManager.info(`${item.name}: Cost: ${formatter.formatCurrency(item.costPrice)} | Price: ${formatter.formatCurrency(item.sellPrice)} | Profit: ${formatter.formatCurrency(item.profit)} | Margin: ${formatter.formatPercentage(item.profitMargin)}`);
         });
       }
       
@@ -548,18 +544,18 @@ class FinanceCommands {
       this.game.notificationManager.info("Projected next month:");
       
       // Summary
-      this.game.notificationManager.info(`Projected Revenue: €${totalRevenue.toFixed(2)}`);
-      this.game.notificationManager.info(`Projected Expenses: €${totalExpenses.toFixed(2)}`);
-      this.game.notificationManager.info(`Projected Profit: €${projectedProfit.toFixed(2)}`);
-      this.game.notificationManager.info(`Projected Profit Margin: ${projectedMargin.toFixed(1)}%`);
+      this.game.notificationManager.info(`Projected Revenue: ${formatter.formatCurrency(totalRevenue)}`);
+      this.game.notificationManager.info(`Projected Expenses: ${formatter.formatCurrency(totalExpenses)}`);
+      this.game.notificationManager.info(`Projected Profit: ${formatter.formatCurrency(projectedProfit)}`);
+      this.game.notificationManager.info(`Projected Profit Margin: ${formatter.formatPercentage(projectedMargin)}`);
       
       // Expense breakdown
       if (Object.keys(expenseForecast).length > 0) {
         this.game.notificationManager.info("\n--- Projected Expenses ---");
         
         Object.entries(expenseForecast).forEach(([category, amount]) => {
-          const percentage = (amount / totalExpenses * 100).toFixed(1);
-          this.game.notificationManager.info(`${this.formatCategory(category)}: €${amount.toFixed(2)} (${percentage}%)`);
+          const percentage = (amount / totalExpenses * 100);
+          this.game.notificationManager.info(`${this.formatCategory(category)}: ${formatter.formatCurrency(amount)} (${formatter.formatPercentage(percentage)})`);
         });
       }
       

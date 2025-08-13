@@ -1,9 +1,11 @@
 // js/database/dao/settingsDAO.js
 const { DatabaseManager } = require('../databaseManager');
+const { createLogger } = require('../../utils/logger');
 
 class SettingsDAO {
   constructor() {
     this.db = DatabaseManager.getInstance();
+    this.logger = createLogger();
   }
 
   /**
@@ -20,7 +22,7 @@ class SettingsDAO {
       
       return record ? record.value : null;
     } catch (error) {
-      console.error(`Error retrieving setting with key ${key}:`, error);
+      this.logger.error(`Error retrieving setting with key ${key}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -44,7 +46,7 @@ class SettingsDAO {
       
       return settings;
     } catch (error) {
-      console.error(`Error retrieving settings for category ${category}:`, error);
+      this.logger.error(`Error retrieving settings for category ${category}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -85,7 +87,7 @@ class SettingsDAO {
         return true;
       }
     } catch (error) {
-      console.error(`Error setting value for key ${key}:`, error);
+      this.logger.error(`Error setting value for key ${key}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -103,7 +105,7 @@ class SettingsDAO {
       );
       return result.changes > 0;
     } catch (error) {
-      console.error(`Error deleting setting with key ${key}:`, error);
+      this.logger.error(`Error deleting setting with key ${key}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -136,7 +138,7 @@ class SettingsDAO {
       
       return settingsByCategory;
     } catch (error) {
-      console.error('Error retrieving all settings:', error);
+      this.logger.error(`Error retrieving all settings: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -193,7 +195,7 @@ class SettingsDAO {
         throw error;
       }
     } catch (error) {
-      console.error('Error saving settings:', error);
+      this.logger.error(`Error saving settings: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -212,7 +214,7 @@ class SettingsDAO {
 
       return await this.saveSettings(settingsData);
     } catch (error) {
-      console.error('Error importing settings:', error);
+      this.logger.error(`Error importing settings: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -225,7 +227,7 @@ class SettingsDAO {
     try {
       return await this.getAllSettings();
     } catch (error) {
-      console.error('Error exporting settings:', error);
+      this.logger.error(`Error exporting settings: ${error.message}`, 'DATABASE');
       throw error;
     }
   }

@@ -1,32 +1,43 @@
 // City Manager - Handles city-specific properties and differences
 
 const { GAME_CONSTANTS, CITY_DATA } = require('../config');
+const { withDatabaseFallback, isDatabaseAvailable } = require('../database/dbUtils');
 
 class CityManager {
   constructor(game) {
     this.game = game;
     this.cities = {};
+    this.useDatabase = isDatabaseAvailable(game, 'city');
+    this.initializeCities();
   }
   
-  initializeCities() {
-    // Initialize all cities with their base properties
-    GAME_CONSTANTS.CITIES.forEach(cityName => {
-      this.cities[cityName] = {
-        name: cityName,
-        rentMultiplier: CITY_DATA[cityName].rentMultiplier,
-        wageMultiplier: CITY_DATA[cityName].wageMultiplier,
-        customerAffluence: CITY_DATA[cityName].customerAffluence,
-        popularity: 50, // Base popularity out of 100
-        regulations: {
-          openingHoursRestriction: CITY_DATA[cityName].openingHours,
-          alcoholLicenseCost: CITY_DATA[cityName].alcoholLicenseCost,
-          maxNoiseLevelAllowed: CITY_DATA[cityName].noiseRestriction,
-          healthInspectionFrequency: CITY_DATA[cityName].healthInspectionFrequency
-        },
-        events: [], // For city-specific events
-        venues: [] // All venues in the city
-      };
-    });
+  async initializeCities() {
+    const cities = await withDatabaseFallback(
+      this.game,
+      'city',
+      'getAllCities',
+      [],
+      () => {
+        // Fallback to config data if database is not available
+        return GAME_CONSTANTS.CITIES.map(cityName => ({
+            name: cityName,
+            rentMultiplier: CITY_DATA[cityName].rentMultiplier,
+            wageMultiplier: CITY_DATA[cityName].wageMultiplier,
+            customerAffluence: CITY_DATA[cityName].customerAffluence,
+            popularity: 50,
+            regulations: {
+              openingHoursRestriction: CITY_DATA[cityName].openingHours,
+              alcoholLicenseCost: CITY_DATA[cityName].alcoholLicenseCost,
+              maxNoiseLevelAllowed: CITY_DATA[cityName].noiseRestriction,
+              healthInspectionFrequency: CITY_DATA[cityName].healthInspectionFrequency
+            }
+        }));
+      }
+    );
+
+    for (const city of cities) {
+      this.cities[city.name] = city;
+    }
   }
   
   getCities() {
@@ -98,38 +109,30 @@ class CityManager {
     return noiseLevel <= this.cities[cityName].regulations.maxNoiseLevelAllowed;
   }
   
-  updateCityPopularity(cityName, delta) {
-    this.cities[cityName].popularity += delta;
+  async updateCityPopularity(cityName, delta) {
+    const city = this.cities[cityName];
+    if (!city) return;
+
+    city.popularity += delta;
     
     // Clamp popularity between 0 and 100
-    if (this.cities[cityName].popularity < 0) {
-      this.cities[cityName].popularity = 0;
-    } else if (this.cities[cityName].popularity > 100) {
-      this.cities[cityName].popularity = 100;
+    if (city.popularity < 0) {
+      city.popularity = 0;
+    } else if (city.popularity > 100) {
+      city.popularity = 100;
     }
-  }
-  
-  addCityEvent(cityName, event) {
-    this.cities[cityName].events.push(event);
-  }
-  
-  getLatestCityEvents(cityName, count = 5) {
-    return this.cities[cityName].events.slice(-count);
-  }
-  
-  addVenueToCity(cityName, venue) {
-    this.cities[cityName].venues.push(venue.id);
-  }
-  
-  removeVenueFromCity(cityName, venueId) {
-    const index = this.cities[cityName].venues.indexOf(venueId);
-    if (index !== -1) {
-      this.cities[cityName].venues.splice(index, 1);
-    }
+
+    await withDatabaseFallback(
+      this.game,
+      'city',
+      'updateCity',
+      [cityName, { popularity: city.popularity }],
+      () => {} // No fallback for updates
+    );
   }
   
   getVenuesInCity(cityName) {
-    return this.cities[cityName].venues;
+    return this.game.state.player.venues.filter(v => v.city === cityName);
   }
   
   getCityWithHighestPopularity() {
@@ -159,8 +162,7 @@ class CityManager {
       scheduledDay: this.game.timeManager.getGameTime().day + daysUntilInspection
     };
     
-    // Add to city events
-    this.addCityEvent(cityName, inspectionEvent);
+    this.game.eventManager.scheduleEvent(inspectionEvent);
     
     return inspectionEvent;
   }

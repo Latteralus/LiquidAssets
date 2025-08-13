@@ -1,5 +1,7 @@
 // js/ui/processor/staffCommands.js
 // Handles staff-related commands for hiring, firing, and managing staff
+const validator = require('../../utils/validator');
+const formatter = require('../../utils/formatter');
 
 /**
  * StaffCommands - Module for processing staff-related commands
@@ -79,10 +81,12 @@ class StaffCommands {
       const staffTypes = ['bartender', 'waiter', 'cook', 'bouncer', 'dj', 'manager', 'cleaner'];
       const arg = args[0].toLowerCase();
   
+      const staffType = validator.validateString(arg, staffTypes);
+
       // Check if argument is a staff type
-      if (staffTypes.includes(arg)) {
+      if (staffType) {
         // Show staff of the specified type from the pool
-        const staffPool = this.game.staffManager.getStaffPoolByType(arg);
+        const staffPool = this.game.staffManager.getStaffPoolByType(staffType);
         
         if (!staffPool || staffPool.length === 0) {
           this.game.notificationManager.error(`No ${arg} candidates available right now.`);
@@ -229,13 +233,13 @@ class StaffCommands {
         members.forEach((member, index) => {
           const status = member.isWorking ? 'Working' : 'Off duty';
           
-          this.game.notificationManager.info(`${index + 1}. ${member.name} - €${member.wage}/week - ${status} - ID: ${member.id}`);
+          this.game.notificationManager.info(`${index + 1}. ${member.name} - ${formatter.formatCurrency(member.wage)}/week - ${status} - ID: ${member.id}`);
           
           // Get average skill
           const avgSkill = Object.values(member.skills).reduce((sum, val) => sum + val, 0) / 
                           Object.values(member.skills).length;
                           
-          this.game.notificationManager.info(`   Skill level: ${avgSkill.toFixed(1)} | Morale: ${member.morale.toFixed(1)}%`);
+          this.game.notificationManager.info(`   Skill level: ${formatter.formatNumber(avgSkill, 1)} | Morale: ${formatter.formatPercentage(member.morale)}`);
         });
       });
       
@@ -357,10 +361,9 @@ class StaffCommands {
       }
   
       const staffId = args[0];
-      const newWage = parseFloat(args[1]);
+      const newWage = validator.validateNumber(parseFloat(args[1]), 1);
   
-      // Validate wage
-      if (isNaN(newWage) || newWage <= 0) {
+      if (newWage === null) {
         this.game.notificationManager.error("Wage must be a positive number.");
         return false;
       }
@@ -426,8 +429,8 @@ class StaffCommands {
   
       // Display staff details
       this.game.notificationManager.info(`=== ${staff.name} (${staff.type}) ===`);
-      this.game.notificationManager.info(`Wage: €${staff.wage}/week | Experience: ${staff.experience} years`);
-      this.game.notificationManager.info(`Morale: ${staff.morale.toFixed(1)}% | Status: ${staff.isWorking ? 'Working' : 'Off duty'}`);
+      this.game.notificationManager.info(`Wage: ${formatter.formatCurrency(staff.wage)}/week | Experience: ${staff.experience} years`);
+      this.game.notificationManager.info(`Morale: ${formatter.formatPercentage(staff.morale)} | Status: ${staff.isWorking ? 'Working' : 'Off duty'}`);
       
       // Display skills
       this.game.notificationManager.info('--- Skills ---');

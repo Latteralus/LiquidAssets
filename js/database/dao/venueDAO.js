@@ -1,9 +1,11 @@
 // js/database/dao/venueDAO.js
 const { DatabaseManager } = require('../databaseManager');
+const { createLogger } = require('../../utils/logger');
 
 class VenueDAO {
   constructor() {
     this.db = DatabaseManager.getInstance();
+    this.logger = createLogger();
   }
 
   /**
@@ -44,7 +46,7 @@ class VenueDAO {
         ...venue
       };
     } catch (error) {
-      console.error('Error creating venue:', error);
+      this.logger.error(`Error creating venue: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -65,7 +67,7 @@ class VenueDAO {
       // Convert database record to venue object
       return this.mapRecordToVenue(record);
     } catch (error) {
-      console.error(`Error retrieving venue with ID ${id}:`, error);
+      this.logger.error(`Error retrieving venue with ID ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -107,7 +109,7 @@ class VenueDAO {
       const success = await this.db.update('venues', id, updateData);
       return success;
     } catch (error) {
-      console.error(`Error updating venue with ID ${id}:`, error);
+      this.logger.error(`Error updating venue with ID ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -121,7 +123,7 @@ class VenueDAO {
     try {
       return await this.db.delete('venues', id);
     } catch (error) {
-      console.error(`Error deleting venue with ID ${id}:`, error);
+      this.logger.error(`Error deleting venue with ID ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -140,7 +142,7 @@ class VenueDAO {
       
       return records.map(record => this.mapRecordToVenue(record));
     } catch (error) {
-      console.error(`Error retrieving venues for player ${playerId}:`, error);
+      this.logger.error(`Error retrieving venues for player ${playerId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -159,7 +161,7 @@ class VenueDAO {
       
       return records.map(record => this.mapRecordToVenue(record));
     } catch (error) {
-      console.error(`Error retrieving venues in city ${city}:`, error);
+      this.logger.error(`Error retrieving venues in city ${city}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -190,7 +192,7 @@ class VenueDAO {
         updated_at: new Date().toISOString()
       });
     } catch (error) {
-      console.error(`Error updating stats for venue ${id}:`, error);
+      this.logger.error(`Error updating stats for venue ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -221,7 +223,7 @@ class VenueDAO {
         updated_at: new Date().toISOString()
       });
     } catch (error) {
-      console.error(`Error updating finances for venue ${id}:`, error);
+      this.logger.error(`Error updating finances for venue ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }

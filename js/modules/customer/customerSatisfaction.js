@@ -1,8 +1,11 @@
 // CustomerSatisfaction - Handles customer happiness and patience levels
 
+const { createLogger } = require('../../utils/logger');
+
 class CustomerSatisfaction {
   constructor(game) {
     this.game = game;
+    this.logger = createLogger(game);
   }
   
   updateCustomerPatience(customer, index) {
@@ -262,7 +265,7 @@ class CustomerSatisfaction {
     }
     
     // Log with relevant metadata
-    window.logToConsole(`A group of ${customer.groupSize} left dissatisfied due to ${reason}.`, 'error');
+    this.logger.error(`A group of ${customer.groupSize} left dissatisfied due to ${reason}.`, 'CUSTOMER');
     
     // Affect venue popularity and satisfaction based on customer group size and type
     const venue = this.game.venueManager.getVenue(customer.venueId);
@@ -732,14 +735,14 @@ class CustomerSatisfaction {
         
         // Log significant positive experiences
         if (wom_impact > 0.5) {
-          window.logToConsole(`A group of ${customer.groupSize} ${customer.type} customers had an excellent experience and will recommend your venue to others!`, 'success');
+          this.logger.success(`A group of ${customer.groupSize} ${customer.type} customers had an excellent experience and will recommend your venue to others!`, 'CUSTOMER');
         }
       } else {
         venue.stats.popularity = Math.max(0, venue.stats.popularity - wom_impact);
         
         // Log significant negative experiences
         if (wom_impact > 0.5) {
-          window.logToConsole(`A group of ${customer.groupSize} ${customer.type} customers had a terrible experience and may discourage others from visiting.`, 'warning');
+          this.logger.warning(`A group of ${customer.groupSize} ${customer.type} customers had a terrible experience and may discourage others from visiting.`, 'CUSTOMER');
         }
       }
       

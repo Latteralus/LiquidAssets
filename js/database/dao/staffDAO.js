@@ -1,10 +1,12 @@
 // js/database/dao/staffDAO.js
 const { DatabaseManager } = require('../databaseManager');
 const { v4: uuidv4 } = require('uuid');
+const { createLogger } = require('../../utils/logger');
 
 class StaffDAO {
   constructor() {
     this.db = DatabaseManager.getInstance();
+    this.logger = createLogger();
   }
 
   /**
@@ -51,7 +53,7 @@ class StaffDAO {
         ...staff
       };
     } catch (error) {
-      console.error('Error creating staff:', error);
+      this.logger.error(`Error creating staff: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -75,7 +77,7 @@ class StaffDAO {
       for (const staff of staffList) {
         // Ensure staff has all required fields
         if (!staff.name || !staff.type) {
-          console.warn('Skipping staff with missing properties:', staff);
+          this.logger.warn('Skipping staff with missing properties:', staff);
           continue;
         }
 
@@ -119,7 +121,7 @@ class StaffDAO {
     } catch (error) {
       // Rollback the transaction on error
       await this.db.rollbackTransaction(transactionId);
-      console.error('Error creating staff batch:', error);
+      this.logger.error(`Error creating staff batch: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -140,7 +142,7 @@ class StaffDAO {
       // Convert database record to staff object
       return this.mapRecordToStaff(record);
     } catch (error) {
-      console.error(`Error retrieving staff with ID ${id}:`, error);
+      this.logger.error(`Error retrieving staff with ID ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -180,7 +182,7 @@ class StaffDAO {
       const success = await this.db.update('staff', id, updateData, transactionId);
       return success;
     } catch (error) {
-      console.error(`Error updating staff with ID ${id}:`, error);
+      this.logger.error(`Error updating staff with ID ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -194,7 +196,7 @@ class StaffDAO {
     try {
       return await this.db.delete('staff', id);
     } catch (error) {
-      console.error(`Error deleting staff with ID ${id}:`, error);
+      this.logger.error(`Error deleting staff with ID ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -213,7 +215,7 @@ class StaffDAO {
       
       return records.map(record => this.mapRecordToStaff(record));
     } catch (error) {
-      console.error(`Error retrieving staff for venue ${venueId}:`, error);
+      this.logger.error(`Error retrieving staff for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -230,7 +232,7 @@ class StaffDAO {
       
       return records.map(record => this.mapRecordToStaff(record));
     } catch (error) {
-      console.error('Error retrieving available staff:', error);
+      this.logger.error(`Error retrieving available staff: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -249,7 +251,7 @@ class StaffDAO {
       
       return records.map(record => this.mapRecordToStaff(record));
     } catch (error) {
-      console.error(`Error retrieving staff of type ${type}:`, error);
+      this.logger.error(`Error retrieving staff of type ${type}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -263,7 +265,7 @@ class StaffDAO {
       const records = await this.db.query('SELECT * FROM staff');
       return records.map(record => this.mapRecordToStaff(record));
     } catch (error) {
-      console.error('Error retrieving all staff:', error);
+      this.logger.error(`Error retrieving all staff: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -281,7 +283,7 @@ class StaffDAO {
         updated_at: new Date().toISOString()
       });
     } catch (error) {
-      console.error(`Error updating morale for staff ${id}:`, error);
+      this.logger.error(`Error updating morale for staff ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -312,7 +314,7 @@ class StaffDAO {
         updated_at: new Date().toISOString()
       });
     } catch (error) {
-      console.error(`Error updating skills for staff ${id}:`, error);
+      this.logger.error(`Error updating skills for staff ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -330,7 +332,7 @@ class StaffDAO {
         updated_at: new Date().toISOString()
       });
     } catch (error) {
-      console.error(`Error updating working status for staff ${id}:`, error);
+      this.logger.error(`Error updating working status for staff ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -362,7 +364,7 @@ class StaffDAO {
 
       return await this.db.update('staff', staffId, updateData, transactionId);
     } catch (error) {
-      console.error(`Error assigning staff ${staffId} to venue ${venueId}:`, error);
+      this.logger.error(`Error assigning staff ${staffId} to venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -379,7 +381,7 @@ class StaffDAO {
         updated_at: new Date().toISOString()
       });
     } catch (error) {
-      console.error(`Error removing staff ${staffId} from venue:`, error);
+      this.logger.error(`Error removing staff ${staffId} from venue: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -398,7 +400,7 @@ class StaffDAO {
       
       return result[0]?.total_wages || 0;
     } catch (error) {
-      console.error(`Error getting staff cost for venue ${venueId}:`, error);
+      this.logger.error(`Error getting staff cost for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -417,7 +419,7 @@ class StaffDAO {
       
       return result[0]?.avg_morale || 0;
     } catch (error) {
-      console.error(`Error getting average morale for venue ${venueId}:`, error);
+      this.logger.error(`Error getting average morale for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -465,7 +467,7 @@ class StaffDAO {
     } catch (error) {
       // Rollback on error
       await this.db.rollbackTransaction(transactionId);
-      console.error('Error refreshing available staff:', error);
+      this.logger.error(`Error refreshing available staff: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -504,7 +506,7 @@ class StaffDAO {
         }
       });
     } catch (error) {
-      console.error(`Error getting scheduled staff for venue ${venueId}:`, error);
+      this.logger.error(`Error getting scheduled staff for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }

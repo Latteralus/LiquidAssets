@@ -45,14 +45,60 @@ class CustomerBehavior {
     
     return minutes;
   }
-  
-  // ===== CUSTOMER STATE HANDLERS =====
-  
-  /**
-   * Handle customer in 'entering' state
-   * @param {Object} customer - Customer object
-   * @param {number} index - Index in customers array
-   */
+  initializeStateMachine(customer, index) {
+    const customerStates = {
+      entering: {
+        onEnter: () => this.onCustomerEntering(customer),
+        onUpdate: () => this.handleEnteringCustomer(customer, index),
+        allowedTransitions: ['seated', 'leaving']
+      },
+      seated: {
+        onEnter: () => this.onCustomerSeated(customer),
+        onUpdate: () => this.handleSeatedCustomer(customer, index),
+        allowedTransitions: ['ordering', 'leaving']
+      },
+      ordering: {
+        onEnter: () => this.onCustomerOrdering(customer),
+        onUpdate: () => this.handleOrderingCustomer(customer, index),
+        allowedTransitions: ['waiting', 'leaving']
+      },
+      waiting: {
+        onEnter: () => this.onCustomerWaiting(customer),
+        onUpdate: () => this.handleWaitingCustomer(customer, index),
+        allowedTransitions: ['eating', 'drinking', 'leaving']
+      },
+      eating: {
+        onEnter: () => this.onCustomerEating(customer),
+        onUpdate: () => this.handleConsumingCustomer(customer, index),
+        allowedTransitions: ['paying', 'leaving']
+      },
+      drinking: {
+        onEnter: () => this.onCustomerDrinking(customer),
+        onUpdate: () => this.handleConsumingCustomer(customer, index),
+        allowedTransitions: ['paying', 'leaving']
+      },
+      paying: {
+        onEnter: () => this.onCustomerPaying(customer),
+        onUpdate: () => this.handlePayingCustomer(customer, index),
+        allowedTransitions: ['leaving']
+      },
+      leaving: {
+        onEnter: () => this.onCustomerLeaving(customer),
+        onUpdate: () => this.handleLeavingCustomer(customer, index),
+        allowedTransitions: []
+      }
+    };
+
+    const stateMachine = new StateMachine({
+      initialState: customer.status || 'entering',
+      states: customerStates,
+      context: { customer, index, game: this.game }
+    });
+
+    this.customerStateMachines.set(customer.id, stateMachine);
+    return stateMachine;
+  }
+
   handleEnteringCustomer(customer, index) {
     const venue = this.game.venueManager.getVenue(customer.venueId);
     if (!venue) {
@@ -91,7 +137,7 @@ class CustomerBehavior {
     if (availableTable) {
       // Seat the customer
       customer.assignedTable = availableTable;
-      customer.status = 'seated';
+      this.customerStateMachines.get(customer.id).transition('seated');
       customer.satisfaction += 5; // Happy to be seated right away
       
       // Find available staff
@@ -112,11 +158,6 @@ class CustomerBehavior {
     }
   }
   
-  /**
-   * Handle customer in 'seated' state
-   * @param {Object} customer - Customer object 
-   * @param {number} index - Index in customers array
-   */
   handleSeatedCustomer(customer, index) {
     // Customers who are seated will eventually want to order
     // Simulate time passing before they're ready to order
@@ -125,18 +166,13 @@ class CustomerBehavior {
     
     // After 5-15 minutes, they're ready to order
     if (minutesSeated > 5 + Math.floor(Math.random() * 10)) {
-      customer.status = 'ordering';
+      this.customerStateMachines.get(customer.id).transition('ordering');
       
       // Event for other systems
       eventBus.emit('customerReadyToOrder', customer);
     }
   }
   
-  /**
-   * Handle customer in 'ordering' state
-   * @param {Object} customer - Customer object
-   * @param {number} index - Index in customers array
-   */
   handleOrderingCustomer(customer, index) {
     // If no staff assigned, try to assign one
     if (!customer.assignedStaff) {
@@ -172,18 +208,13 @@ class CustomerBehavior {
     this.game.customerManager.orders.processCustomerOrder(customer, staff);
     
     // Move to waiting status
-    customer.status = 'waiting';
+    this.customerStateMachines.get(customer.id).transition('waiting');
     customer.orderTime = { ...(time ? time.getGameTime() : this.game.timeManager.getGameTime()) };
     
     // Log the order being placed
     this.logger.info(`A group of ${customer.groupSize} placed their order at ${venue.name}`, 'CUSTOMER');
   }
   
-  /**
-   * Handle customer in 'waiting' state
-   * @param {Object} customer - Customer object
-   * @param {number} index - Index in customers array
-   */
   handleWaitingCustomer(customer, index) {
     // Check how long they've been waiting
     const currentTime = time ? time.getGameTime() : this.game.timeManager.getGameTime();
@@ -236,9 +267,9 @@ class CustomerBehavior {
     // If all items are prepared, serve the customer
     if (allPrepared) {
       if (customer.orders.some(order => order.type === 'food')) {
-        customer.status = 'eating';
+        this.customerStateMachines.get(customer.id).transition('eating');
       } else {
-        customer.status = 'drinking';
+        this.customerStateMachines.get(customer.id).transition('drinking');
       }
       
       customer.serveTime = { ...currentTime };
@@ -268,11 +299,6 @@ class CustomerBehavior {
     }
   }
   
-  /**
-   * Handle customer in 'eating' or 'drinking' state
-   * @param {Object} customer - Customer object
-   * @param {number} index - Index in customers array
-   */
   handleConsumingCustomer(customer, index) {
     // Check how long they've been eating/drinking
     const currentTime = time ? time.getGameTime() : this.game.timeManager.getGameTime();
@@ -304,7 +330,7 @@ class CustomerBehavior {
     
     // When done, move to paying status
     if (minutesConsuming >= consumptionTime) {
-      customer.status = 'paying';
+      this.customerStateMachines.get(customer.id).transition('paying');
       customer.paymentTime = { ...currentTime };
       
       // Log the transition
@@ -315,11 +341,6 @@ class CustomerBehavior {
     }
   }
   
-  /**
-   * Handle customer in 'paying' state
-   * @param {Object} customer - Customer object
-   * @param {number} index - Index in customers array
-   */
   handlePayingCustomer(customer, index) {
     // Process payment
     const venue = this.game.venueManager.getVenue(customer.venueId);
@@ -356,7 +377,7 @@ class CustomerBehavior {
     this.game.customerManager.satisfaction.calculateFinalSatisfaction(customer, venue);
     
     // Move to leaving state
-    customer.status = 'leaving';
+    this.customerStateMachines.get(customer.id).transition('leaving');
     customer.leaveTime = { ...(time ? time.getGameTime() : this.game.timeManager.getGameTime()) };
     
     // Log the transaction
@@ -366,11 +387,6 @@ class CustomerBehavior {
     eventBus.emit('customerPaid', customer);
   }
   
-  /**
-   * Handle customer in 'leaving' state
-   * @param {Object} customer - Customer object
-   * @param {number} index - Index in customers array
-   */
   handleLeavingCustomer(customer, index) {
     // Customers briefly linger before actually leaving
     const currentTime = time ? time.getGameTime() : this.game.timeManager.getGameTime();
@@ -398,7 +414,7 @@ class CustomerBehavior {
       eventBus.emit('customerLeft', customer);
     }
   }
-  
+
   // ===== UTILITY METHODS =====
   
   /**

@@ -1,5 +1,7 @@
 // js/ui/processor/inventoryCommands.js
 // Handles inventory-related commands for managing drinks, food, and equipment
+const validator = require('../../utils/validator');
+const formatter = require('../../utils/formatter');
 
 /**
  * InventoryCommands - Module for processing inventory-related commands
@@ -73,16 +75,11 @@ class InventoryCommands {
         return false;
       }
       
-      // Check for specific category
       let category = 'all';
       if (args.length > 0) {
-        const validCategories = ['drinks', 'food', 'equipment', 'all'];
-        const requestedCategory = args[0].toLowerCase();
-        
-        if (validCategories.includes(requestedCategory)) {
-          category = requestedCategory;
-        } else {
-          this.game.notificationManager.error(`Invalid category. Choose from: ${validCategories.join(', ')}`);
+        category = validator.validateString(args[0].toLowerCase(), ['drinks', 'food', 'equipment', 'all']);
+        if (!category) {
+          this.game.notificationManager.error(`Invalid category. Choose from: drinks, food, equipment, all`);
           return false;
         }
       }
@@ -128,19 +125,18 @@ class InventoryCommands {
       
       // Display drinks by type
       Object.entries(drinksByType).forEach(([type, drinks]) => {
-        this.game.notificationManager.info(`${type.charAt(0).toUpperCase() + type.slice(1)}:`);
+        this.game.notificationManager.info(`${formatter.capitalize(type)}:`);
         
         drinks.forEach(drink => {
-          const profit = (drink.sellPrice - drink.costPrice).toFixed(2);
-          const margin = ((drink.sellPrice / drink.costPrice - 1) * 100).toFixed(0);
+          const profit = drink.sellPrice - drink.costPrice;
+          const margin = (drink.sellPrice / drink.costPrice - 1);
           
-          // Highlight low stock
           let stockStatus = drink.stock.toString();
           if (drink.stock < 10) {
             stockStatus = `[LOW: ${drink.stock}]`;
           }
           
-          this.game.notificationManager.info(`  ${drink.name} - Stock: ${stockStatus} - Cost: €${drink.costPrice.toFixed(2)} - Price: €${drink.sellPrice.toFixed(2)} - Profit: €${profit} (${margin}%)`);
+          this.game.notificationManager.info(`  ${drink.name} - Stock: ${stockStatus} - Cost: ${formatter.formatCurrency(drink.costPrice)} - Price: ${formatter.formatCurrency(drink.sellPrice)} - Profit: ${formatter.formatCurrency(profit)} (${formatter.formatPercentage(margin * 100)})`);
         });
       });
     }
@@ -173,19 +169,18 @@ class InventoryCommands {
       
       // Display food by type
       Object.entries(foodByType).forEach(([type, foods]) => {
-        this.game.notificationManager.info(`${type.charAt(0).toUpperCase() + type.slice(1)}:`);
+        this.game.notificationManager.info(`${formatter.capitalize(type)}:`);
         
         foods.forEach(food => {
-          const profit = (food.sellPrice - food.costPrice).toFixed(2);
-          const margin = ((food.sellPrice / food.costPrice - 1) * 100).toFixed(0);
+          const profit = food.sellPrice - food.costPrice;
+          const margin = (food.sellPrice / food.costPrice - 1);
           
-          // Highlight low stock
           let stockStatus = food.stock.toString();
           if (food.stock < 10) {
             stockStatus = `[LOW: ${food.stock}]`;
           }
           
-          this.game.notificationManager.info(`  ${food.name} - Stock: ${stockStatus} - Cost: €${food.costPrice.toFixed(2)} - Price: €${food.sellPrice.toFixed(2)} - Profit: €${profit} (${margin}%)`);
+          this.game.notificationManager.info(`  ${food.name} - Stock: ${stockStatus} - Cost: ${formatter.formatCurrency(food.costPrice)} - Price: ${formatter.formatCurrency(food.sellPrice)} - Profit: ${formatter.formatCurrency(profit)} (${formatter.formatPercentage(margin * 100)})`);
         });
       });
     }
@@ -213,15 +208,14 @@ class InventoryCommands {
       
       // Display equipment by type
       Object.entries(equipmentByType).forEach(([type, items]) => {
-        this.game.notificationManager.info(`${type.charAt(0).toUpperCase() + type.slice(1)}:`);
+        this.game.notificationManager.info(`${formatter.capitalize(type)}:`);
         
         items.forEach(item => {
-          // Highlight poor condition
-          let conditionStatus = `${item.condition.toFixed(0)}%`;
+          let conditionStatus = formatter.formatPercentage(item.condition);
           if (item.condition < 30) {
-            conditionStatus = `[POOR: ${item.condition.toFixed(0)}%]`;
+            conditionStatus = `[POOR: ${formatter.formatPercentage(item.condition)}]`;
           } else if (item.condition < 60) {
-            conditionStatus = `[FAIR: ${item.condition.toFixed(0)}%]`;
+            conditionStatus = `[FAIR: ${formatter.formatPercentage(item.condition)}]`;
           }
           
           this.game.notificationManager.info(`  ${item.name} - Quantity: ${item.quantity} - Quality: ${item.quality} - Condition: ${conditionStatus}`);
@@ -244,19 +238,16 @@ class InventoryCommands {
         return false;
       }
   
-      const itemType = args[0].toLowerCase();
+      const itemType = validator.validateString(args[0].toLowerCase(), ['drinks', 'food']);
       const itemName = args[1];
-      const quantity = parseInt(args[2], 10);
+      const quantity = validator.validateNumber(parseInt(args[2], 10), 1);
   
-      // Validate item type
-      const validTypes = ['drinks', 'food'];
-      if (!validTypes.includes(itemType)) {
-        this.game.notificationManager.error(`Invalid item type. Choose from: ${validTypes.join(', ')}`);
+      if (!itemType) {
+        this.game.notificationManager.error(`Invalid item type. Choose from: drinks, food`);
         return false;
       }
   
-      // Validate quantity
-      if (isNaN(quantity) || quantity <= 0) {
+      if (quantity === null) {
         this.game.notificationManager.error("Quantity must be a positive number.");
         return false;
       }
@@ -297,19 +288,16 @@ class InventoryCommands {
         return false;
       }
   
-      const itemType = args[0].toLowerCase();
+      const itemType = validator.validateString(args[0].toLowerCase(), ['drinks', 'food']);
       const itemName = args[1];
-      const price = parseFloat(args[2]);
+      const price = validator.validateNumber(parseFloat(args[2]), 0);
   
-      // Validate item type
-      const validTypes = ['drinks', 'food'];
-      if (!validTypes.includes(itemType)) {
-        this.game.notificationManager.error(`Invalid item type. Choose from: ${validTypes.join(', ')}`);
+      if (!itemType) {
+        this.game.notificationManager.error(`Invalid item type. Choose from: drinks, food`);
         return false;
       }
   
-      // Validate price
-      if (isNaN(price) || price < 0) {
+      if (price === null) {
         this.game.notificationManager.error("Price must be a non-negative number.");
         return false;
       }
@@ -323,25 +311,25 @@ class InventoryCommands {
         );
   
         if (success) {
-          this.game.notificationManager.success(`Updated ${itemName} price to €${price.toFixed(2)}.`);
+          this.game.notificationManager.success(`Updated ${itemName} price to ${formatter.formatCurrency(price)}.`);
           
           // Get the item to check profit margin
           const venue = this.game.state.currentVenue;
           const item = venue.inventory[itemType].find(item => item.name === itemName);
           
           if (item) {
-            const margin = ((price / item.costPrice - 1) * 100).toFixed(0);
-            const profit = (price - item.costPrice).toFixed(2);
+            const margin = (price / item.costPrice - 1);
+            const profit = price - item.costPrice;
             
             // Provide feedback based on margin
             if (price < item.costPrice) {
-              this.game.notificationManager.warning(`Warning: You're selling this item at a loss of €${Math.abs(profit)} per unit!`);
-            } else if (margin < 20) {
-              this.game.notificationManager.warning(`Low profit margin of ${margin}%. Consider increasing the price.`);
-            } else if (margin > 300) {
-              this.game.notificationManager.warning(`Very high profit margin of ${margin}%. This might deter customers.`);
+              this.game.notificationManager.warning(`Warning: You're selling this item at a loss of ${formatter.formatCurrency(Math.abs(profit))} per unit!`);
+            } else if (margin < 0.2) {
+              this.game.notificationManager.warning(`Low profit margin of ${formatter.formatPercentage(margin * 100)}. Consider increasing the price.`);
+            } else if (margin > 3) {
+              this.game.notificationManager.warning(`Very high profit margin of ${formatter.formatPercentage(margin * 100)}. This might deter customers.`);
             } else {
-              this.game.notificationManager.info(`Profit margin: ${margin}% (€${profit} per unit)`);
+              this.game.notificationManager.info(`Profit margin: ${formatter.formatPercentage(margin * 100)} (${formatter.formatCurrency(profit)} per unit)`);
             }
           }
           

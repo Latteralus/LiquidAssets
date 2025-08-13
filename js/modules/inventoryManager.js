@@ -1,12 +1,14 @@
 // Inventory Manager - Main file that imports and orchestrates inventory sub-modules
 
-const dbAPI = require('../database/api');
 const InventoryGenerator = require('./inventory/inventoryGenerator');
 const InventoryOperations = require('./inventory/inventoryOperations');
+const { createLogger } = require('../../utils/logger');
+const eventBus = require('../../utils/eventBus');
 
 class InventoryManager {
     constructor(game) {
       this.game = game;
+      this.logger = createLogger(game);
       
       // Whether we're using database storage
       this.useDatabase = false;
@@ -17,24 +19,31 @@ class InventoryManager {
       
       // Check database availability
       this.checkDatabaseAvailability();
+      this.setupEventListeners();
+    }
+
+    setupEventListeners() {
+      eventBus.on('equipmentFailure', (data) => {
+        this.operations.handleEquipmentFailure(data.venueId, data.equipmentId);
+      });
     }
     
     async checkDatabaseAvailability() {
       // Check if database API is available and initialized
       try {
-        const status = await dbAPI.getStatus();
+        const status = await this.game.dbAPI.getStatus();
         this.useDatabase = status && status.initialized;
         
         if (this.useDatabase) {
-          console.log("InventoryManager: Using database storage");
+          this.logger.info("InventoryManager: Using database storage", "DATABASE");
           // Share database status with sub-modules
           this.operations.setDatabaseAvailability(true);
         } else {
-          console.log("InventoryManager: Using in-memory storage");
+          this.logger.info("InventoryManager: Using in-memory storage", "DATABASE");
           this.operations.setDatabaseAvailability(false);
         }
       } catch (error) {
-        console.error("InventoryManager: Database check failed", error);
+        this.logger.error(`InventoryManager: Database check failed: ${error.message}`, "DATABASE");
         this.useDatabase = false;
         this.operations.setDatabaseAvailability(false);
       }

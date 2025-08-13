@@ -5,6 +5,9 @@ const CustomerDAO = require('./customerDAO');
 const TransactionDAO = require('./transactionDAO');
 const InventoryDAO = require('./inventoryDAO');
 const SettingsDAO = require('./settingsDAO');
+const CityDAO = require('./cityDAO');
+const EventDAO = require('./eventDAO');
+const ReportDAO = require('./reportDAO');
 
 module.exports = {
   VenueDAO,
@@ -12,5 +15,8 @@ module.exports = {
   CustomerDAO,
   TransactionDAO,
   InventoryDAO,
-  SettingsDAO
+  SettingsDAO,
+  CityDAO,
+  EventDAO,
+  ReportDAO
 };

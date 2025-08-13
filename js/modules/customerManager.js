@@ -41,7 +41,40 @@ class CustomerManager {
     // Database availability
     this.useDatabase = isDatabaseAvailable(game, 'customer');
     
+    this.loadCustomersFromDB();
+
     this.logger.info('Customer Management System initialized', 'SYSTEM');
+  }
+
+  async loadCustomersFromDB() {
+    if (!this.useDatabase) return;
+
+    const venues = this.game.state.player.venues || [];
+    for (const venue of venues) {
+      const activeVisits = await withDatabaseFallback(
+        this.game,
+        'customer',
+        'getVisitsByVenue',
+        [venue.id, { status: 'active' }], // assuming getVisitsByVenue can filter by status
+        () => []
+      );
+
+      for (const visit of activeVisits) {
+        const customer = {
+          ...visit.metadata,
+          id: visit.id,
+          venueId: visit.venueId,
+          type: visit.customerType,
+          groupSize: visit.groupSize,
+          status: visit.status,
+          satisfaction: visit.satisfaction,
+          totalSpending: visit.totalSpent,
+          arrivalTime: new Date(visit.date)
+        };
+        this.game.state.customers.push(customer);
+        this.behavior.initializeStateMachine(customer, this.game.state.customers.length - 1);
+      }
+    }
   }
   
   /**
@@ -146,32 +179,13 @@ class CustomerManager {
     for (let i = this.game.state.customers.length - 1; i >= 0; i--) {
       const customer = this.game.state.customers[i];
       
-      // Update customer state based on status
-      switch(customer.status) {
-        case 'entering':
-          this.behavior.handleEnteringCustomer(customer, i);
-          break;
-        case 'seated':
-          this.behavior.handleSeatedCustomer(customer, i);
-          break;
-        case 'ordering':
-          this.behavior.handleOrderingCustomer(customer, i);
-          break;
-        case 'waiting':
-          this.behavior.handleWaitingCustomer(customer, i);
-          break;
-        case 'eating':
-        case 'drinking':
-          this.behavior.handleConsumingCustomer(customer, i);
-          break;
-        case 'paying':
-          this.behavior.handlePayingCustomer(customer, i);
-          break;
-        case 'leaving':
-          this.behavior.handleLeavingCustomer(customer, i);
-          break;
+      let stateMachine = this.behavior.customerStateMachines.get(customer.id);
+      if (!stateMachine) {
+        stateMachine = this.behavior.initializeStateMachine(customer, i);
       }
       
+      stateMachine.update();
+
       // Update customer patience over time
       this.satisfaction.updateCustomerPatience(customer, i);
     }
@@ -260,6 +274,9 @@ class CustomerManager {
     // Add to in-memory state
     this.game.state.customers.push(customer);
     
+    // Initialize state machine for the new customer
+    this.behavior.initializeStateMachine(customer, this.game.state.customers.length - 1);
+
     // Emit event
     eventBus.emit('customerArrived', customer);
     

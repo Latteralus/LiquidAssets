@@ -1,5 +1,7 @@
 // js/ui/processor/gameCommands.js
 // Handles system-level game commands like saving, loading, speed control, etc.
+const validator = require('../../utils/validator');
+const formatter = require('../../utils/formatter');
 
 /**
  * GameCommands - Module for processing system-level game commands
@@ -306,10 +308,9 @@ class GameCommands {
         return false;
       }
   
-      const speed = parseInt(args[0], 10);
+      const speed = validator.validateNumber(parseInt(args[0], 10), 1, 10);
   
-      // Validate speed
-      if (isNaN(speed) || speed < 1 || speed > 10) {
+      if (speed === null) {
         this.game.notificationManager.error("Speed must be between 1-10");
         return false;
       }
@@ -333,7 +334,7 @@ class GameCommands {
      */
     showMoney() {
       const cash = this.game.state.player.cash;
-      this.game.notificationManager.info(`Current cash: €${cash.toFixed(2)}`);
+      this.game.notificationManager.info(`Current cash: ${formatter.formatCurrency(cash)}`);
       return true;
     }
   
@@ -348,10 +349,10 @@ class GameCommands {
       }
       
       const gameTime = this.game.timeManager.getGameTime();
-      const formattedDate = this.game.timeManager.getFormattedDate();
+      const formattedDate = formatter.formatDate(gameTime.year, gameTime.month, gameTime.day);
       const dayOfWeek = this.game.timeManager.getDayOfWeekName();
       
-      this.game.notificationManager.info(`Current date: ${formattedDate}`);
+      this.game.notificationManager.info(`Current date: ${formattedDate} ${formatter.formatTime(gameTime.hour, gameTime.minute)}`);
       this.game.notificationManager.info(`Day of week: ${dayOfWeek}`);
       
       return true;

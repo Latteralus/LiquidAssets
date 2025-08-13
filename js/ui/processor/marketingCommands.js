@@ -1,5 +1,7 @@
 // js/ui/processor/marketingCommands.js
 // Handles marketing-related commands for advertising, promotions, and events
+const validator = require('../../utils/validator');
+const formatter = require('../../utils/formatter');
 
 /**
  * MarketingCommands - Module for processing marketing-related commands
@@ -82,7 +84,7 @@ class MarketingCommands {
           const daysLeft = campaign.endDate ? 
             this.calculateDaysRemaining(campaign.endDate) : 'Ongoing';
           
-          this.game.notificationManager.info(`${campaign.name}: ${campaign.description} - Budget: €${campaign.budget.toFixed(2)} - Days left: ${daysLeft}`);
+          this.game.notificationManager.info(`${campaign.name}: ${campaign.description} - Budget: ${formatter.formatCurrency(campaign.budget)} - Days left: ${daysLeft}`);
         });
       }
       
@@ -108,7 +110,7 @@ class MarketingCommands {
           const daysUntil = event.date ? 
             this.calculateDaysRemaining(event.date) : 'TBD';
           
-          this.game.notificationManager.info(`${event.name}: ${event.description} - Budget: €${event.budget.toFixed(2)} - Days until: ${daysUntil}`);
+          this.game.notificationManager.info(`${event.name}: ${event.description} - Budget: ${formatter.formatCurrency(event.budget)} - Days until: ${daysUntil}`);
         });
       }
       
@@ -168,25 +170,22 @@ class MarketingCommands {
         return false;
       }
       
-      const type = args[0].toLowerCase();
-      const budget = parseFloat(args[1]);
+      const type = validator.validateString(args[0].toLowerCase(), ['local', 'newspaper', 'radio', 'online', 'social']);
+      const budget = validator.validateNumber(parseFloat(args[1]), 1);
       
-      // Validate type
-      const validTypes = ['local', 'newspaper', 'radio', 'online', 'social'];
-      if (!validTypes.includes(type)) {
-        this.game.notificationManager.error(`Invalid advertising type. Choose from: ${validTypes.join(', ')}`);
+      if (!type) {
+        this.game.notificationManager.error(`Invalid advertising type. Choose from: local, newspaper, radio, online, social`);
         return false;
       }
       
-      // Validate budget
-      if (isNaN(budget) || budget <= 0) {
+      if (budget === null) {
         this.game.notificationManager.error("Budget must be a positive number.");
         return false;
       }
       
       // Check if player has enough cash
       if (this.game.state.player.cash < budget) {
-        this.game.notificationManager.error(`Not enough cash. You need €${budget.toFixed(2)}.`);
+        this.game.notificationManager.error(`Not enough cash. You need ${formatter.formatCurrency(budget)}.`);
         return false;
       }
       
@@ -213,7 +212,7 @@ class MarketingCommands {
             });
           }
           
-          this.game.notificationManager.success(`Started a ${type} advertising campaign with a budget of €${budget.toFixed(2)}.`);
+          this.game.notificationManager.success(`Started a ${type} advertising campaign with a budget of ${formatter.formatCurrency(budget)}.`);
           
           // Impact description based on type and budget
           let impactDescription = '';
@@ -271,13 +270,11 @@ class MarketingCommands {
         return false;
       }
       
-      const type = args[0].toLowerCase();
+      const type = validator.validateString(args[0].toLowerCase(), ['happy_hour', 'discount', 'two_for_one', 'special_menu', 'loyalty']);
       const details = args.slice(1).join(' ');
       
-      // Validate type
-      const validTypes = ['happy_hour', 'discount', 'two_for_one', 'special_menu', 'loyalty'];
-      if (!validTypes.includes(type)) {
-        this.game.notificationManager.error(`Invalid promotion type. Choose from: ${validTypes.join(', ')}`);
+      if (!type) {
+        this.game.notificationManager.error(`Invalid promotion type. Choose from: happy_hour, discount, two_for_one, special_menu, loyalty`);
         return false;
       }
       
@@ -354,25 +351,22 @@ class MarketingCommands {
         return false;
       }
       
-      const type = args[0].toLowerCase();
-      const budget = parseFloat(args[1]);
+      const type = validator.validateString(args[0].toLowerCase(), ['live_music', 'theme_night', 'tasting', 'celebrity', 'competition']);
+      const budget = validator.validateNumber(parseFloat(args[1]), 1);
       
-      // Validate type
-      const validTypes = ['live_music', 'theme_night', 'tasting', 'celebrity', 'competition'];
-      if (!validTypes.includes(type)) {
-        this.game.notificationManager.error(`Invalid event type. Choose from: ${validTypes.join(', ')}`);
+      if (!type) {
+        this.game.notificationManager.error(`Invalid event type. Choose from: live_music, theme_night, tasting, celebrity, competition`);
         return false;
       }
       
-      // Validate budget
-      if (isNaN(budget) || budget <= 0) {
+      if (budget === null) {
         this.game.notificationManager.error("Budget must be a positive number.");
         return false;
       }
       
       // Check if player has enough cash
       if (this.game.state.player.cash < budget) {
-        this.game.notificationManager.error(`Not enough cash. You need €${budget.toFixed(2)}.`);
+        this.game.notificationManager.error(`Not enough cash. You need ${formatter.formatCurrency(budget)}.`);
         return false;
       }
       
@@ -405,7 +399,7 @@ class MarketingCommands {
             });
           }
           
-          this.game.notificationManager.success(`Scheduled a ${this.formatPromotionType(type)} event with a budget of €${budget.toFixed(2)}.`);
+          this.game.notificationManager.success(`Scheduled a ${this.formatPromotionType(type)} event with a budget of ${formatter.formatCurrency(budget)}.`);
           
           // Event quality description based on budget
           let qualityDescription = '';
@@ -502,7 +496,7 @@ class MarketingCommands {
       this.game.notificationManager.info("--- Campaign Effectiveness ---");
       if (analysis.campaigns && analysis.campaigns.length > 0) {
         analysis.campaigns.forEach(campaign => {
-          this.game.notificationManager.info(`${campaign.type}: ROI: ${campaign.roi.toFixed(1)}% | Cost: €${campaign.cost.toFixed(2)} | Revenue impact: €${campaign.impact.toFixed(2)}`);
+          this.game.notificationManager.info(`${campaign.type}: ROI: ${formatter.formatPercentage(campaign.roi)} | Cost: ${formatter.formatCurrency(campaign.cost)} | Revenue impact: ${formatter.formatCurrency(campaign.impact)}`);
         });
       } else {
         this.game.notificationManager.info("No campaign data available.");
@@ -512,7 +506,7 @@ class MarketingCommands {
       this.game.notificationManager.info("\n--- Customer Demographics ---");
       if (analysis.demographics) {
         Object.entries(analysis.demographics).forEach(([type, percentage]) => {
-          this.game.notificationManager.info(`${this.formatPromotionType(type)}: ${percentage.toFixed(1)}%`);
+          this.game.notificationManager.info(`${this.formatPromotionType(type)}: ${formatter.formatPercentage(percentage)}`);
         });
       } else {
         this.game.notificationManager.info("No demographic data available.");

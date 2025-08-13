@@ -1,4 +1,6 @@
 // js/database/migrations/migration_1.js
+const { GAME_CONSTANTS, CITY_DATA } = require('../../config');
+
 module.exports = {
     up: async function(db) {
       return new Promise((resolve, reject) => {
@@ -29,25 +31,17 @@ module.exports = {
           CREATE TABLE cities (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL UNIQUE,
+            country TEXT NOT NULL,
+            population INTEGER NOT NULL,
+            popularity REAL NOT NULL,
+            economy REAL NOT NULL,
             rent_multiplier REAL NOT NULL,
             wage_multiplier REAL NOT NULL,
             customer_affluence REAL NOT NULL,
-            popularity INTEGER NOT NULL DEFAULT 50,
+            regulations TEXT NOT NULL,
+            trends TEXT NOT NULL,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-          );
-          
-          -- City regulations table
-          CREATE TABLE city_regulations (
-            city_id INTEGER PRIMARY KEY,
-            opening_hour_earliest INTEGER NOT NULL,
-            opening_hour_latest INTEGER NOT NULL,
-            alcohol_license_cost REAL NOT NULL,
-            max_noise_level INTEGER NOT NULL,
-            health_inspection_frequency INTEGER NOT NULL,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE CASCADE
           );
           
           -- Venues table
@@ -276,6 +270,33 @@ module.exports = {
             save_version TEXT NOT NULL,
             description TEXT
           );
+
+          -- Seed initial city data
+          ${GAME_CONSTANTS.CITIES.map(cityName => {
+            const city = CITY_DATA[cityName];
+            const regulations = {
+              openingHoursRestriction: city.openingHours,
+              alcoholLicenseCost: city.alcoholLicenseCost,
+              maxNoiseLevelAllowed: city.noiseRestriction,
+              healthInspectionFrequency: city.healthInspectionFrequency
+            };
+            const trends = []; // Initial trends are empty
+            return `
+              INSERT INTO cities (name, country, population, popularity, economy, rent_multiplier, wage_multiplier, customer_affluence, regulations, trends)
+              VALUES (
+                '${cityName}',
+                '${city.country || 'N/A'}',
+                ${city.population || 1000000},
+                50,
+                1.0,
+                ${city.rentMultiplier},
+                ${city.wageMultiplier},
+                ${city.customerAffluence},
+                '${JSON.stringify(regulations)}',
+                '${JSON.stringify(trends)}'
+              );
+            `;
+          }).join('')}
         `, (err) => {
           if (err) {
             reject(err);
@@ -304,7 +325,6 @@ module.exports = {
           DROP TABLE IF EXISTS venue_finances;
           DROP TABLE IF EXISTS venue_stats;
           DROP TABLE IF EXISTS venues;
-          DROP TABLE IF EXISTS city_regulations;
           DROP TABLE IF EXISTS cities;
           DROP TABLE IF EXISTS player;
           DROP TABLE IF EXISTS settings;

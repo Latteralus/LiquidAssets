@@ -279,18 +279,18 @@ Combining utility integration with the database-centric approach will yield seve
 To track progress on utility integration, we'll add a new section to this document:
 
 ### Utility Integration Progress
-- ⬜ logger.js - Not started
-- ⬜ dbUtils.js - Not started
-- ⬜ validator.js - Not started
-- ⬜ formatter.js - Not started
+- ✅ logger.js - Integrated into all priority modules except staffManager.js
+- ✅ dbUtils.js - Integrated into venueManager.js and used in DAOs
+- ✅ validator.js - Integrated into UI command processors
+- ✅ formatter.js - Integrated into UI command processors
 - ⬜ randomGenerator.js - Not started
 - ⬜ idGenerator.js - Not started
 - ⬜ fileOperations.js - Not started
-- ⬜ eventBus.js - Not started
+- 🟡 eventBus.js - Partially integrated into eventManager.js
 - ⬜ configLoader.js - Not started
 - ⬜ dataStructures.js - Not started
 - ⬜ domUtils.js - Not started
-- ⬜ stateMachine.js - Not started
+- 🟡 stateMachine.js - Integrated for customers, pending for staff
 - ⬜ performanceMonitor.js - Not started
 
 As utilities are integrated into modules, we'll update this list to track progress.

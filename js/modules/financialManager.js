@@ -4,14 +4,17 @@ const ExpenseManager = require('./finances/expenseManager');
 const RevenueManager = require('./finances/revenueManager');
 const TransactionManager = require('./finances/transactionManager');
 const ReportingManager = require('./finances/reportingManager');
-const dbAPI = require('../database/api');
+const { createLogger } = require('../../utils/logger');
+const eventBus = require('../../utils/eventBus');
+const { withDatabaseFallback, isDatabaseAvailable } = require('../database/dbUtils');
 
 class FinancialManager {
   constructor(game) {
     this.game = game;
+    this.logger = createLogger(game);
     
     // Whether we're using database storage
-    this.useDatabase = false;
+    this.useDatabase = isDatabaseAvailable(game, 'transaction');
     
     // Initialize sub-modules
     this.expenseManager = new ExpenseManager(game);
@@ -19,25 +22,39 @@ class FinancialManager {
     this.transactionManager = new TransactionManager(game);
     this.reportingManager = new ReportingManager(game, this.transactionManager);
     
-    // Check database availability
+    this.setupEventListeners();
     this.checkDatabaseAvailability();
   }
-  
+
   async checkDatabaseAvailability() {
-    // Check if database API is available and initialized
     try {
-      const status = await dbAPI.getStatus();
+      const status = await this.game.dbAPI.getStatus();
       this.useDatabase = status && status.initialized;
       
       if (this.useDatabase) {
-        console.log("FinancialManager: Using database storage");
+        this.logger.info("FinancialManager: Using database storage", "DATABASE");
       } else {
-        console.log("FinancialManager: Using in-memory storage");
+        this.logger.info("FinancialManager: Using in-memory storage", "DATABASE");
       }
     } catch (error) {
-      console.error("FinancialManager: Database check failed", error);
+      this.logger.error(`FinancialManager: Database check failed: ${error.message}`, "DATABASE");
       this.useDatabase = false;
     }
+  }
+
+  setupEventListeners() {
+    eventBus.on('healthInspectionFinished', (data) => {
+      if (data.fine > 0) {
+        this.game.state.player.cash -= data.fine;
+        this.recordTransaction({
+          type: 'expense',
+          category: 'fines',
+          subcategory: 'health_inspection',
+          amount: data.fine,
+          venueId: data.venueId
+        });
+      }
+    });
   }
   
   // Daily financial operations
@@ -58,7 +75,6 @@ class FinancialManager {
     // If using database, save the report
     if (this.useDatabase && dailyReport) {
       try {
-        // Convert report to format expected by database
         const reportData = {
           venue_id: this.game.state.currentVenue.id,
           type: 'daily',
@@ -72,11 +88,9 @@ class FinancialManager {
           customer_satisfaction: dailyReport.customerSatisfaction || 0,
           content: JSON.stringify(dailyReport)
         };
-        
-        // Save report to database
-        await dbAPI.db.insert('reports', reportData);
+        await this.game.dbAPI.report.createReport(reportData);
       } catch (error) {
-        console.error("Error saving daily report to database:", error);
+        this.logger.error(`Error saving daily report to database: ${error.message}`, 'DATABASE');
       }
     }
   }
@@ -99,7 +113,6 @@ class FinancialManager {
     // If using database, save the report
     if (this.useDatabase && weeklyReport) {
       try {
-        // Convert report to format expected by database
         const reportData = {
           venue_id: this.game.state.currentVenue.id,
           type: 'weekly',
@@ -113,11 +126,9 @@ class FinancialManager {
           customer_satisfaction: weeklyReport.customerSatisfaction || 0,
           content: JSON.stringify(weeklyReport)
         };
-        
-        // Save report to database
-        await dbAPI.db.insert('reports', reportData);
+        await this.game.dbAPI.report.createReport(reportData);
       } catch (error) {
-        console.error("Error saving weekly report to database:", error);
+        this.logger.error(`Error saving weekly report to database: ${error.message}`, 'DATABASE');
       }
     }
   }
@@ -140,7 +151,6 @@ class FinancialManager {
     // If using database, save the report
     if (this.useDatabase && monthlyReport) {
       try {
-        // Convert report to format expected by database
         const reportData = {
           venue_id: this.game.state.currentVenue.id,
           type: 'monthly',
@@ -154,11 +164,9 @@ class FinancialManager {
           customer_satisfaction: monthlyReport.customerSatisfaction || 0,
           content: JSON.stringify(monthlyReport)
         };
-        
-        // Save report to database
-        await dbAPI.db.insert('reports', reportData);
+        await this.game.dbAPI.report.createReport(reportData);
       } catch (error) {
-        console.error("Error saving monthly report to database:", error);
+        this.logger.error(`Error saving monthly report to database: ${error.message}`, 'DATABASE');
       }
     }
   }
@@ -174,7 +182,6 @@ class FinancialManager {
     // If using database, save the report
     if (this.useDatabase && yearlyReport) {
       try {
-        // Convert report to format expected by database
         const reportData = {
           venue_id: this.game.state.currentVenue.id,
           type: 'yearly',
@@ -188,11 +195,9 @@ class FinancialManager {
           customer_satisfaction: yearlyReport.customerSatisfaction || 0,
           content: JSON.stringify(yearlyReport)
         };
-        
-        // Save report to database
-        await dbAPI.db.insert('reports', reportData);
+        await this.game.dbAPI.report.createReport(reportData);
       } catch (error) {
-        console.error("Error saving yearly report to database:", error);
+        this.logger.error(`Error saving yearly report to database: ${error.message}`, 'DATABASE');
       }
     }
   }
@@ -230,7 +235,7 @@ class FinancialManager {
         return new Date(parseInt(dateString), 0, 1).toISOString();
       }
     } catch (error) {
-      console.error("Error formatting report date:", error);
+      this.logger.error("Error formatting report date:", error.message);
     }
     
     // Default fallback
@@ -239,97 +244,37 @@ class FinancialManager {
   
   // Public methods for other modules to use
   async recordTransaction(transaction) {
-    if (this.useDatabase) {
-      try {
-        // Make sure transaction has a timestamp
-        if (!transaction.timestamp) {
-          transaction.timestamp = new Date().toISOString();
-        }
-        
-        // Add venue ID if not provided
-        if (!transaction.venueId && this.game.state.currentVenue) {
-          transaction.venueId = this.game.state.currentVenue.id;
-        }
-        
-        // Convert game date to database-friendly format
-        if (transaction.date) {
-          const gameDate = transaction.date;
-          transaction.game_date_year = gameDate.year;
-          transaction.game_date_month = gameDate.month;
-          transaction.game_date_day = gameDate.day;
-          transaction.game_date_hour = gameDate.hour;
-          transaction.game_date_minute = gameDate.minute;
-          
-          // Remove the original date object
-          delete transaction.date;
-        }
-        
-        // Record in database
-        await dbAPI.transaction.recordTransaction(transaction);
-        
-        // Also update in-memory state if needed
-        if (transaction.type === 'revenue') {
-          // Update venue's revenue stats in memory
-          const venue = this.game.state.currentVenue;
-          if (venue) {
-            venue.finances.dailyRevenue += transaction.amount;
-            venue.finances.weeklyRevenue += transaction.amount;
-            venue.finances.monthlyRevenue += transaction.amount;
-          }
-          
-          // Update player's cash
-          this.game.state.player.cash += transaction.amount;
-        } else if (transaction.type === 'expense') {
-          // Update venue's expense stats in memory
-          const venue = this.game.state.currentVenue;
-          if (venue) {
-            venue.finances.dailyExpenses += transaction.amount;
-            venue.finances.weeklyExpenses += transaction.amount;
-            venue.finances.monthlyExpenses += transaction.amount;
-          }
-          
-          // Update player's cash
-          this.game.state.player.cash -= transaction.amount;
-        }
-      } catch (error) {
-        console.error("Error recording transaction in database:", error);
-        // Fallback to in-memory transaction recording
-        return this.transactionManager.recordTransaction(transaction);
-      }
-    } else {
-      // Use in-memory transaction recording
-      return this.transactionManager.recordTransaction(transaction);
-    }
+    // This method needs to handle both database and in-memory state updates.
+    // withDatabaseFallback is not a perfect fit here because the in-memory update
+    // should happen regardless of whether the database call succeeds.
+
+    // First, update in-memory state
+    this.transactionManager.recordTransaction(transaction);
+
+    // Then, attempt to save to database
+    await withDatabaseFallback(
+      this.game,
+      'transaction',
+      'recordTransaction',
+      [transaction],
+      () => {} // No fallback needed as in-memory is already done
+    );
   }
   
   async getTransactions(venueId, startDate, endDate, category) {
-    if (this.useDatabase) {
-      try {
-        // Convert parameters to database query options
-        const options = {
-          venueId,
-          category
-        };
-        
-        if (startDate) {
-          options.startDate = this.convertGameDateToISOString(startDate);
-        }
-        
-        if (endDate) {
-          options.endDate = this.convertGameDateToISOString(endDate);
-        }
-        
-        // Query database
-        return await dbAPI.transaction.getTransactions(venueId, options);
-      } catch (error) {
-        console.error("Error fetching transactions from database:", error);
-        // Fallback to in-memory
-        return this.transactionManager.getTransactions(venueId, startDate, endDate, category);
-      }
-    } else {
-      // Use in-memory transaction fetching
-      return this.transactionManager.getTransactions(venueId, startDate, endDate, category);
-    }
+    const options = {
+      venueId,
+      category,
+      startDate: startDate ? this.convertGameDateToISOString(startDate) : null,
+      endDate: endDate ? this.convertGameDateToISOString(endDate) : null,
+    };
+    return await withDatabaseFallback(
+      this.game,
+      'transaction',
+      'getTransactions',
+      [venueId, options],
+      () => this.transactionManager.getTransactions(venueId, startDate, endDate, category)
+    );
   }
   
   // Helper method to convert game date to ISO string
@@ -345,124 +290,96 @@ class FinancialManager {
       
       return new Date(year, month, day, hour, minute).toISOString();
     } catch (error) {
-      console.error("Error converting game date:", error);
+      this.logger.error(`Error converting game date: ${error.message}`);
       return new Date().toISOString();
     }
   }
   
   async getFinancialReports(reportType) {
-    if (this.useDatabase) {
+    const venueId = this.game.state.currentVenue?.id;
+    if (!venueId) return [];
+
+    const reports = await withDatabaseFallback(
+      this.game,
+      'report',
+      'getReports',
+      [{ venue_id: venueId, type: reportType }],
+      () => this.reportingManager.getReports(reportType)
+    );
+
+    if (!Array.isArray(reports)) return [];
+
+    return reports.map(record => {
+      let content = {};
       try {
-        // Get current venue ID
-        const venueId = this.game.state.currentVenue?.id;
-        if (!venueId) return [];
-        
-        // Query database for reports
-        const query = `
-          SELECT * FROM reports 
-          WHERE venue_id = ? AND type = ? 
-          ORDER BY date DESC
-        `;
-        
-        const reports = await dbAPI.db.query(query, [venueId, reportType]);
-        
-        // Convert database records to report objects
-        return reports.map(record => {
-          // Parse content JSON
-          let content = {};
-          try {
-            content = JSON.parse(record.content || '{}');
-          } catch (e) {
-            console.error("Error parsing report content:", e);
-          }
-          
-          return {
-            ...content,
-            id: record.id,
-            date: record.date,
-            type: record.type
-          };
-        });
-      } catch (error) {
-        console.error("Error fetching reports from database:", error);
-        // Fallback to in-memory
-        return this.reportingManager.getReports(reportType);
+        if (typeof record.content === 'string') {
+          content = JSON.parse(record.content);
+        } else if (typeof record.content === 'object') {
+          content = record.content;
+        }
+      } catch (e) {
+        this.logger.error(`Error parsing report content: ${e.message}`);
       }
-    } else {
-      // Use in-memory reports
-      return this.reportingManager.getReports(reportType);
-    }
+      return {
+        ...content,
+        id: record.id,
+        date: record.date,
+        type: record.type
+      };
+    });
   }
   
   async getProfitMargin(venueId, period = 'monthly') {
-    if (this.useDatabase) {
-      try {
-        // Get financial summary from database
-        const summary = await dbAPI.transaction.getFinancialSummary(venueId, period);
-        return summary.profitMargin;
-      } catch (error) {
-        console.error(`Error getting profit margin from database:`, error);
-        // Fallback to in-memory
-        return this.reportingManager.getProfitMargin(venueId, period);
-      }
-    } else {
-      // Use in-memory calculation
-      return this.reportingManager.getProfitMargin(venueId, period);
-    }
+    const summary = await withDatabaseFallback(
+      this.game,
+      'transaction',
+      'getFinancialSummary',
+      [venueId, period],
+      () => this.reportingManager.getProfitMargin(venueId, period)
+    );
+    return summary.profitMargin || summary;
   }
   
   async calculateItemProfitability(venueId) {
-    if (this.useDatabase) {
-      try {
-        // Use InventoryDAO to analyze profitability
-        return await dbAPI.inventory.analyzeInventoryProfitability(venueId);
-      } catch (error) {
-        console.error(`Error calculating item profitability from database:`, error);
-        // Fallback to in-memory
-        return this.revenueManager.calculateItemProfitability(venueId);
-      }
-    } else {
-      // Use in-memory calculation
-      return this.revenueManager.calculateItemProfitability(venueId);
-    }
+    return await withDatabaseFallback(
+      this.game,
+      'inventory',
+      'analyzeInventoryProfitability',
+      [venueId],
+      () => this.revenueManager.calculateItemProfitability(venueId)
+    );
   }
   
   // Enhanced methods that leverage database capabilities
   
   async getRevenueTrend(venueId, period = 'monthly', limit = 12) {
-    if (this.useDatabase) {
-      try {
-        return await dbAPI.transaction.getRevenueTrend(venueId, period, limit);
-      } catch (error) {
-        console.error(`Error getting revenue trend from database:`, error);
-        // No direct in-memory fallback, return empty array
-        return [];
+    return await withDatabaseFallback(
+      this.game,
+      'transaction',
+      'getRevenueTrend',
+      [venueId, period, limit],
+      () => {
+        const reports = this.reportingManager.getReports(period);
+        const venueReports = reports.filter(report => report.venueId === venueId);
+        return venueReports.slice(0, limit).map(report => ({
+          period: report.date,
+          revenue: report.revenue,
+          expenses: report.expenses,
+          net_income: report.profit
+        }));
       }
-    } else {
-      // Limited in-memory fallback
-      const reports = this.reportingManager.getReports(period);
-      const venueReports = reports.filter(report => report.venueId === venueId);
-      
-      // Convert to trend format
-      return venueReports.slice(0, limit).map(report => ({
-        period: report.date,
-        revenue: report.revenue,
-        expenses: report.expenses,
-        net_income: report.profit
-      }));
-    }
+    );
   }
   
   async getFinancialSummary(venueId, period = 'monthly') {
-    if (this.useDatabase) {
-      try {
-        return await dbAPI.transaction.getFinancialSummary(venueId, period);
-      } catch (error) {
-        console.error(`Error getting financial summary from database:`, error);
-        // Fallback to in-memory
+    return await withDatabaseFallback(
+      this.game,
+      'transaction',
+      'getFinancialSummary',
+      [venueId, period],
+      () => {
         const reports = this.reportingManager.getReports(period);
         const latestReport = reports.find(report => report.venueId === venueId);
-        
         return latestReport || {
           period,
           totalRevenue: 0,
@@ -473,59 +390,22 @@ class FinancialManager {
           expensesByCategory: {}
         };
       }
-    } else {
-      // Basic in-memory summary
-      const reports = this.reportingManager.getReports(period);
-      const latestReport = reports.find(report => report.venueId === venueId);
-      
-      return latestReport || {
-        period,
-        totalRevenue: 0,
-        totalExpense: 0,
-        netIncome: 0,
-        profitMargin: 0,
-        revenueByCategory: {},
-        expensesByCategory: {}
-      };
-    }
+    );
   }
   
   async getTopSellingItems(venueId, period = 'monthly', limit = 5) {
-    if (this.useDatabase) {
-      try {
-        // Query for top selling items
-        const query = `
-          SELECT 
-            item,
-            subcategory as type,
-            SUM(quantity) as quantity,
-            SUM(amount) as revenue
-          FROM transactions
-          WHERE venue_id = ? 
-          AND type = 'revenue'
-          AND category = 'sales'
-          AND item IS NOT NULL
-          GROUP BY item, subcategory
-          ORDER BY quantity DESC
-          LIMIT ?
-        `;
-        
-        return await dbAPI.db.query(query, [venueId, limit]);
-      } catch (error) {
-        console.error(`Error getting top selling items from database:`, error);
-        // Fallback to customer order system in memory
+    return await withDatabaseFallback(
+      this.game,
+      'transaction',
+      'getTopSellingItems',
+      [venueId, { period, limit }],
+      () => {
         if (this.game.customerManager && this.game.customerManager.orders) {
           return this.game.customerManager.orders.getMostPopularItems(venueId, 'all', limit);
         }
         return [];
       }
-    } else {
-      // Limited in-memory functionality
-      if (this.game.customerManager && this.game.customerManager.orders) {
-        return this.game.customerManager.orders.getMostPopularItems(venueId, 'all', limit);
-      }
-      return [];
-    }
+    );
   }
 }
 

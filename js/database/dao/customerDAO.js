@@ -1,9 +1,11 @@
 // js/database/dao/customerDAO.js
 const { DatabaseManager } = require('../databaseManager');
+const { createLogger } = require('../../utils/logger');
 
 class CustomerDAO {
   constructor() {
     this.db = DatabaseManager.getInstance();
+    this.logger = createLogger();
   }
 
   /**
@@ -33,7 +35,7 @@ class CustomerDAO {
       // Insert visit record and get the ID
       return await this.db.insert('customer_visits', visitRecord);
     } catch (error) {
-      console.error('Error recording customer visit:', error);
+      this.logger.error(`Error recording customer visit: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -66,8 +68,13 @@ class CustomerDAO {
 
       // Add status filter if provided
       if (options.status) {
-        query += ' AND status = ?';
-        params.push(options.status);
+        if (options.status === 'active') {
+          query += ' AND status NOT IN (?, ?)';
+          params.push('completed', 'leaving');
+        } else {
+          query += ' AND status = ?';
+          params.push(options.status);
+        }
       }
 
       // Order by visit date (most recent first)
@@ -82,7 +89,7 @@ class CustomerDAO {
       const records = await this.db.query(query, params);
       return records.map(record => this.mapRecordToVisit(record));
     } catch (error) {
-      console.error(`Error retrieving visits for venue ${venueId}:`, error);
+      this.logger.error(`Error retrieving visits for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -127,7 +134,7 @@ class CustomerDAO {
 
       return await this.db.query(query, [venueId]);
     } catch (error) {
-      console.error(`Error getting visit summary for venue ${venueId}:`, error);
+      this.logger.error(`Error getting visit summary for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -154,7 +161,7 @@ class CustomerDAO {
 
       return await this.db.query(query, [venueId]);
     } catch (error) {
-      console.error(`Error getting customer type distribution for venue ${venueId}:`, error);
+      this.logger.error(`Error getting customer type distribution for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -198,7 +205,7 @@ class CustomerDAO {
 
       return await this.db.query(query, [venueId]);
     } catch (error) {
-      console.error(`Error getting satisfaction trend for venue ${venueId}:`, error);
+      this.logger.error(`Error getting satisfaction trend for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -225,7 +232,7 @@ class CustomerDAO {
       // Perform update
       return await this.db.update('customer_visits', id, updateData);
     } catch (error) {
-      console.error(`Error updating visit with ID ${id}:`, error);
+      this.logger.error(`Error updating visit with ID ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }

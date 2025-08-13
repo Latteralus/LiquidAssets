@@ -1,9 +1,11 @@
 // js/database/dao/inventoryDAO.js
 const { DatabaseManager } = require('../databaseManager');
+const { createLogger } = require('../../utils/logger');
 
 class InventoryDAO {
   constructor() {
     this.db = DatabaseManager.getInstance();
+    this.logger = createLogger();
   }
 
   /**
@@ -36,7 +38,7 @@ class InventoryDAO {
       // Insert item record and get the ID
       return await this.db.insert('inventory_items', itemRecord);
     } catch (error) {
-      console.error('Error adding inventory item:', error);
+      this.logger.error(`Error adding inventory item: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -62,7 +64,7 @@ class InventoryDAO {
       const records = await this.db.query(query, params);
       return records.map(record => this.mapRecordToInventoryItem(record));
     } catch (error) {
-      console.error(`Error retrieving inventory for venue ${venueId}:`, error);
+      this.logger.error(`Error retrieving inventory for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -82,7 +84,7 @@ class InventoryDAO {
 
       return this.mapRecordToInventoryItem(record);
     } catch (error) {
-      console.error(`Error retrieving inventory item with ID ${id}:`, error);
+      this.logger.error(`Error retrieving inventory item with ID ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -112,7 +114,7 @@ class InventoryDAO {
       // Perform update
       return await this.db.update('inventory_items', id, updateData);
     } catch (error) {
-      console.error(`Error updating inventory item with ID ${id}:`, error);
+      this.logger.error(`Error updating inventory item with ID ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -135,7 +137,7 @@ class InventoryDAO {
       
       return await this.updateInventoryItem(id, { stock: newStock });
     } catch (error) {
-      console.error(`Error updating stock for inventory item ${id}:`, error);
+      this.logger.error(`Error updating stock for inventory item ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -162,7 +164,7 @@ class InventoryDAO {
       
       return await this.updateInventoryItem(id, { condition: newCondition });
     } catch (error) {
-      console.error(`Error updating condition for inventory item ${id}:`, error);
+      this.logger.error(`Error updating condition for inventory item ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -176,7 +178,7 @@ class InventoryDAO {
     try {
       return await this.db.delete('inventory_items', id);
     } catch (error) {
-      console.error(`Error deleting inventory item with ID ${id}:`, error);
+      this.logger.error(`Error deleting inventory item with ID ${id}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -200,7 +202,7 @@ class InventoryDAO {
       const records = await this.db.query(query, [venueId, threshold]);
       return records.map(record => this.mapRecordToInventoryItem(record));
     } catch (error) {
-      console.error(`Error getting low stock items for venue ${venueId}:`, error);
+      this.logger.error(`Error getting low stock items for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -224,7 +226,7 @@ class InventoryDAO {
       const records = await this.db.query(query, [venueId, threshold]);
       return records.map(record => this.mapRecordToInventoryItem(record));
     } catch (error) {
-      console.error(`Error getting equipment needing maintenance for venue ${venueId}:`, error);
+      this.logger.error(`Error getting equipment needing maintenance for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -260,7 +262,7 @@ class InventoryDAO {
         totalValue: grandTotal
       };
     } catch (error) {
-      console.error(`Error getting inventory value summary for venue ${venueId}:`, error);
+      this.logger.error(`Error getting inventory value summary for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -291,7 +293,7 @@ class InventoryDAO {
 
       return await this.db.query(query, [venueId]);
     } catch (error) {
-      console.error(`Error analyzing inventory profitability for venue ${venueId}:`, error);
+      this.logger.error(`Error analyzing inventory profitability for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }

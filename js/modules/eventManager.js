@@ -1,24 +1,56 @@
 // Event Manager - Handles random events and scheduled occurrences
 
+const { createLogger } = require('../utils/logger');
+const { withDatabaseFallback, isDatabaseAvailable } = require('../database/dbUtils');
+
 class EventManager {
     constructor(game) {
       this.game = game;
+      this.logger = createLogger(game);
       this.events = [];
       this.eventHistory = [];
       this.eventProbability = 0.1; // 10% chance of event per check
+      this.useDatabase = isDatabaseAvailable(game, 'event');
+      this.loadEvents();
+    }
+
+    async loadEvents() {
+      if (!this.useDatabase) return;
+      this.events = await withDatabaseFallback(
+        this.game,
+        'event',
+        'getUpcomingEvents',
+        [],
+        () => []
+      );
     }
     
-    scheduleEvent(event) {
-      // Add a new event to the queue
-      this.events.push(event);
+    async scheduleEvent(event) {
+      const newEvent = await withDatabaseFallback(
+        this.game,
+        'event',
+        'createEvent',
+        [event],
+        () => event
+      );
+      this.events.push(newEvent);
     }
     
-    cancelEvent(eventId) {
-      // Remove an event from the queue
-      const index = this.events.findIndex(e => e.id === eventId);
-      if (index !== -1) {
-        this.events.splice(index, 1);
-        return true;
+    async cancelEvent(eventId) {
+      const result = await withDatabaseFallback(
+        this.game,
+        'event',
+        'deleteEvent',
+        [eventId],
+        () => true
+      );
+
+      if (result) {
+        const index = this.events.findIndex(e => e.id === eventId);
+        if (index !== -1) {
+          this.events.splice(index, 1);
+          return true;
+        }
       }
       return false;
     }
@@ -68,16 +100,22 @@ class EventManager {
           // Trigger the event
           this.triggerEvent(event);
           
-          // Remove from queue if it's not recurring
-          if (!event.recurring) {
-            this.events.splice(i, 1);
-          }
-          
           // Add to history
           this.eventHistory.push({
             ...event,
             triggeredAt: { ...currentTime }
           });
+
+          if (!event.recurring) {
+            this.events.splice(i, 1);
+            withDatabaseFallback(
+              this.game,
+              'event',
+              'updateEvent',
+              [event.id, { triggered: true }],
+              () => {}
+            );
+          }
         }
       }
     }
@@ -93,7 +131,7 @@ class EventManager {
     }
     
     triggerEvent(event) {
-      window.logToConsole(`Event: ${event.description}`, 'info');
+      this.logger.info(`Event: ${event.description}`, 'EVENT');
       
       // Handle the event based on its type
       switch(event.type) {
@@ -122,12 +160,9 @@ class EventManager {
       const venue = this.game.venueManager.getVenue(event.venueId);
       if (!venue) return;
       
-      window.logToConsole("Health inspector has arrived for a surprise inspection!", 'warning');
+      this.logger.warning("Health inspector has arrived for a surprise inspection!", 'VENUE');
       
-      // Inspector checks cleanliness and equipment condition
       const cleanlinessScore = venue.stats.cleanliness;
-      
-      // Calculate equipment condition average if available
       let equipmentScore = 0;
       let equipmentCount = 0;
       
@@ -139,91 +174,58 @@ class EventManager {
         equipmentScore = equipmentCount > 0 ? equipmentScore / equipmentCount : 0;
       }
       
-      // Combine scores (60% cleanliness, 40% equipment)
       const overallScore = (cleanlinessScore * 0.6) + (equipmentScore * 0.4);
       
-      // Determine results
+      let fine = 0;
+      let popularityChange = 0;
+      let outcome = 'passed';
+
       if (overallScore >= 80) {
-        window.logToConsole("Health inspection passed with flying colors! This will boost your reputation.", 'success');
-        venue.stats.popularity += 5;
+        this.logger.success("Health inspection passed with flying colors! This will boost your reputation.", 'VENUE');
+        popularityChange = 5;
       } else if (overallScore >= 60) {
-        window.logToConsole("Health inspection passed, but with some minor issues noted.", 'success');
-        venue.stats.popularity += 2;
+        this.logger.success("Health inspection passed, but with some minor issues noted.", 'VENUE');
+        popularityChange = 2;
       } else if (overallScore >= 40) {
-        // Failed but not critically
-        window.logToConsole("Health inspection failed. You must address cleanliness issues immediately.", 'error');
-        venue.stats.popularity -= 5;
-        
-        // Fine
-        const fine = 200 + Math.round((60 - overallScore) * 10);
-        this.game.state.player.cash -= fine;
-        window.logToConsole(`You've been fined €${fine} for health code violations.`, 'error');
-        
-        // Record transaction
-        if (this.game.financialManager) {
-          this.game.financialManager.recordTransaction({
-            type: 'expense',
-            category: 'fines',
-            subcategory: 'health_inspection',
-            amount: fine,
-            date: { ...this.game.timeManager.getGameTime() },
-            venueId: venue.id
-          });
-        }
+        this.logger.error("Health inspection failed. You must address cleanliness issues immediately.", 'VENUE');
+        popularityChange = -5;
+        fine = 200 + Math.round((60 - overallScore) * 10);
+        outcome = 'failed';
+        this.logger.error(`You've been fined €${fine} for health code violations.`, 'FINANCIAL');
       } else {
-        // Critical failure
-        window.logToConsole("Health inspection failed critically! Your venue has been temporarily closed!", 'error');
-        venue.stats.popularity -= 15;
-        
-        // Heavy fine
-        const fine = 500 + Math.round((40 - overallScore) * 20);
-        this.game.state.player.cash -= fine;
-        window.logToConsole(`You've been fined €${fine} for serious health code violations.`, 'error');
-        
-        // Record transaction
-        if (this.game.financialManager) {
-          this.game.financialManager.recordTransaction({
-            type: 'expense',
-            category: 'fines',
-            subcategory: 'health_inspection',
-            amount: fine,
-            date: { ...this.game.timeManager.getGameTime() },
-            venueId: venue.id
-          });
-        }
-        
-        // Temporarily close the venue (future feature)
+        this.logger.error("Health inspection failed critically! Your venue has been temporarily closed!", 'VENUE');
+        popularityChange = -15;
+        fine = 500 + Math.round((40 - overallScore) * 20);
+        outcome = 'failed_critical';
+        this.logger.error(`You've been fined €${fine} for serious health code violations.`, 'FINANCIAL');
       }
       
-      // Schedule next inspection
-      if (this.game.cityManager) {
-        this.game.cityManager.scheduleHealthInspection(venue.city, venue.id);
-      }
+      const eventBus = require('../utils/eventBus');
+      eventBus.emit('healthInspectionFinished', {
+        venueId: venue.id,
+        city: venue.city,
+        outcome: outcome,
+        score: overallScore,
+        fine: fine,
+        popularityChange: popularityChange
+      });
     }
     
     handleEquipmentFailure(event) {
       const venue = this.game.venueManager.getVenue(event.venueId);
       if (!venue || !venue.inventory || !venue.inventory.equipment) return;
       
-      // Find the equipment
       const equipment = venue.inventory.equipment.find(eq => eq.name === event.equipmentName);
       if (!equipment) return;
       
-      // Equipment breaks down
-      window.logToConsole(`Your ${event.equipmentName} has broken down and needs repairs!`, 'error');
-      equipment.condition = 0;
+      this.logger.error(`Your ${event.equipmentName} has broken down and needs repairs!`, 'VENUE');
       
-      // Effect on venue
-      if (event.equipmentName === 'Kitchen Equipment') {
-        window.logToConsole("You can't serve food until it's repaired!", 'error');
-        // Future feature: temporarily disable food service
-      } else if (event.equipmentName === 'Sound System') {
-        window.logToConsole("The atmosphere in your venue has suffered due to the broken sound system.", 'error');
-        venue.stats.atmosphere = Math.max(0, venue.stats.atmosphere - 20);
-      } else if (event.equipmentName === 'Lighting Rig') {
-        window.logToConsole("The venue's lighting has failed, affecting the atmosphere.", 'error');
-        venue.stats.atmosphere = Math.max(0, venue.stats.atmosphere - 15);
-      }
+      const eventBus = require('../utils/eventBus');
+      eventBus.emit('equipmentFailure', {
+        venueId: venue.id,
+        equipmentId: equipment.id,
+        equipmentName: event.equipmentName
+      });
     }
     
     handleStaffEvent(event) {
@@ -234,16 +236,16 @@ class EventManager {
       // Handle based on event subtype
       switch(event.subtype) {
         case 'sick_day':
-          window.logToConsole(`${staff.name} has called in sick today.`, 'warning');
+          this.logger.warning(`${staff.name} has called in sick today.`, 'STAFF');
           staff.isWorking = false;
           break;
         case 'quit':
-          window.logToConsole(`${staff.name} has quit unexpectedly!`, 'error');
+          this.logger.error(`${staff.name} has quit unexpectedly!`, 'STAFF');
           this.game.staffManager.fireStaff(staff.id);
           break;
         case 'raise_request':
           const raiseAmount = Math.round(staff.wage * 0.1); // 10% raise
-          window.logToConsole(`${staff.name} is requesting a raise of €${raiseAmount}/week.`, 'warning');
+          this.logger.warning(`${staff.name} is requesting a raise of €${raiseAmount}/week.`, 'STAFF');
           // Future feature: player decision to grant raise
           break;
       }
@@ -257,15 +259,15 @@ class EventManager {
       // Handle based on event subtype
       switch(event.subtype) {
         case 'vip_visit':
-          window.logToConsole("A VIP customer has visited your venue! Their positive review has boosted your popularity.", 'success');
+          this.logger.success("A VIP customer has visited your venue! Their positive review has boosted your popularity.", 'CUSTOMER');
           venue.stats.popularity = Math.min(100, venue.stats.popularity + 5);
           break;
         case 'complaint':
-          window.logToConsole("A customer has filed a complaint about your venue.", 'error');
+          this.logger.error("A customer has filed a complaint about your venue.", 'CUSTOMER');
           venue.stats.popularity = Math.max(0, venue.stats.popularity - 3);
           break;
         case 'food_poisoning':
-          window.logToConsole("A customer has reported food poisoning from your venue!", 'error');
+          this.logger.error("A customer has reported food poisoning from your venue!", 'CUSTOMER');
           venue.stats.popularity = Math.max(0, venue.stats.popularity - 10);
           // Future feature: potential fine/closure
           break;
@@ -280,11 +282,11 @@ class EventManager {
       // Handle based on event subtype
       switch(event.subtype) {
         case 'tax_audit':
-          window.logToConsole("Your business is being audited by tax authorities.", 'warning');
+          this.logger.warning("Your business is being audited by tax authorities.", 'FINANCIAL');
           // Future feature: check financial records, potential fine
           break;
         case 'price_increase':
-          window.logToConsole(`The price of ${event.itemType} has increased due to market changes.`, 'warning');
+          this.logger.warning(`The price of ${event.itemType} has increased due to market changes.`, 'FINANCIAL');
           // Increase cost prices
           if (venue.inventory && venue.inventory[event.itemType]) {
             venue.inventory[event.itemType].forEach(item => {
@@ -294,7 +296,7 @@ class EventManager {
           break;
         case 'rent_increase':
           const increase = Math.round(venue.finances.rentPerMonth * 0.1);
-          window.logToConsole(`Your landlord has increased the rent by €${increase}/month.`, 'warning');
+          this.logger.warning(`Your landlord has increased the rent by €${increase}/month.`, 'FINANCIAL');
           venue.finances.rentPerMonth += increase;
           break;
       }
@@ -308,15 +310,15 @@ class EventManager {
       // Handle based on event subtype
       switch(event.subtype) {
         case 'festival':
-          window.logToConsole(`A festival is happening in ${event.city}! More customers are visiting the area.`, 'success');
+          this.logger.success(`A festival is happening in ${event.city}! More customers are visiting the area.`, 'CITY');
           city.popularity = Math.min(100, city.popularity + 10);
           break;
         case 'construction':
-          window.logToConsole(`Major construction work has started near your venue in ${event.city}, affecting customer access.`, 'warning');
+          this.logger.warning(`Major construction work has started near your venue in ${event.city}, affecting customer access.`, 'CITY');
           city.popularity = Math.max(0, city.popularity - 5);
           break;
         case 'regulation_change':
-          window.logToConsole(`New regulations have been introduced in ${event.city} affecting ${event.regulationType}.`, 'warning');
+          this.logger.warning(`New regulations have been introduced in ${event.city} affecting ${event.regulationType}.`, 'CITY');
           // Update relevant regulation
           if (event.regulationType === 'noise') {
             city.regulations.maxNoiseLevelAllowed -= 5;

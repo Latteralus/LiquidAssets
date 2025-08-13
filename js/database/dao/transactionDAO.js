@@ -1,9 +1,11 @@
 // js/database/dao/transactionDAO.js
 const { DatabaseManager } = require('../databaseManager');
+const { createLogger } = require('../../utils/logger');
 
 class TransactionDAO {
   constructor() {
     this.db = DatabaseManager.getInstance();
+    this.logger = createLogger();
   }
 
   /**
@@ -35,7 +37,7 @@ class TransactionDAO {
       // Insert transaction record and get the ID
       return await this.db.insert('transactions', transactionRecord);
     } catch (error) {
-      console.error('Error recording transaction:', error);
+      this.logger.error(`Error recording transaction: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -91,7 +93,7 @@ class TransactionDAO {
       const records = await this.db.query(query, params);
       return records.map(record => this.mapRecordToTransaction(record));
     } catch (error) {
-      console.error(`Error retrieving transactions for venue ${venueId}:`, error);
+      this.logger.error(`Error retrieving transactions for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -203,7 +205,7 @@ class TransactionDAO {
         expensesByCategory: expenseCategories
       };
     } catch (error) {
-      console.error(`Error getting financial summary for venue ${venueId}:`, error);
+      this.logger.error(`Error getting financial summary for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -251,7 +253,7 @@ class TransactionDAO {
       const results = await this.db.query(query, [venueId, limit]);
       return results.reverse();
     } catch (error) {
-      console.error(`Error getting revenue trend for venue ${venueId}:`, error);
+      this.logger.error(`Error getting revenue trend for venue ${venueId}: ${error.message}`, 'DATABASE');
       throw error;
     }
   }
@@ -302,10 +304,11 @@ class TransactionDAO {
       } catch (error) {
         // Rollback on error
         await this.db.rollbackTransaction(transactionId);
+        this.logger.error(`Error in transaction batch: ${error.message}`, 'DATABASE');
         throw error;
       }
     } catch (error) {
-      console.error('Error recording transaction batch:', error);
+      this.logger.error(`Error recording transaction batch: ${error.message}`, 'DATABASE');
       throw error;
     }
   }

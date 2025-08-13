@@ -7,7 +7,10 @@ const {
   CustomerDAO,
   TransactionDAO,
   InventoryDAO,
-  SettingsDAO
+  SettingsDAO,
+  CityDAO,
+  EventDAO,
+  ReportDAO
 } = require('./dao');
 const {
   VenueService,
@@ -29,6 +32,9 @@ class DatabaseAPI {
     this.transaction = new TransactionDAO();
     this.inventory = new InventoryDAO();
     this.settings = new SettingsDAO();
+    this.city = new CityDAO();
+    this.event = new EventDAO();
+    this.report = new ReportDAO();
     
     // Initialize services
     this.venueService = new VenueService();
