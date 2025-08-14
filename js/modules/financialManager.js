@@ -5,10 +5,12 @@ const RevenueManager = require('./finances/revenueManager');
 const TransactionManager = require('./finances/transactionManager');
 const ReportingManager = require('./finances/reportingManager');
 const dbAPI = require('../database/api');
+const { createLogger } = require('../utils/logger');
 
 class FinancialManager {
   constructor(game) {
     this.game = game;
+    this.logger = createLogger(game);
     
     // Whether we're using database storage
     this.useDatabase = false;
@@ -30,12 +32,12 @@ class FinancialManager {
       this.useDatabase = status && status.initialized;
       
       if (this.useDatabase) {
-        console.log("FinancialManager: Using database storage");
+        this.logger.info("FinancialManager: Using database storage", 'DATABASE');
       } else {
-        console.log("FinancialManager: Using in-memory storage");
+        this.logger.info("FinancialManager: Using in-memory storage", 'DATABASE');
       }
     } catch (error) {
-      console.error("FinancialManager: Database check failed", error);
+      this.logger.error(`FinancialManager: Database check failed: ${error.message}`, 'DATABASE');
       this.useDatabase = false;
     }
   }
@@ -76,7 +78,7 @@ class FinancialManager {
         // Save report to database
         await dbAPI.db.insert('reports', reportData);
       } catch (error) {
-        console.error("Error saving daily report to database:", error);
+        this.logger.error(`Error saving daily report to database: ${error.message}`, 'DATABASE');
       }
     }
   }
@@ -117,7 +119,7 @@ class FinancialManager {
         // Save report to database
         await dbAPI.db.insert('reports', reportData);
       } catch (error) {
-        console.error("Error saving weekly report to database:", error);
+        this.logger.error(`Error saving weekly report to database: ${error.message}`, 'DATABASE');
       }
     }
   }
@@ -158,7 +160,7 @@ class FinancialManager {
         // Save report to database
         await dbAPI.db.insert('reports', reportData);
       } catch (error) {
-        console.error("Error saving monthly report to database:", error);
+        this.logger.error(`Error saving monthly report to database: ${error.message}`, 'DATABASE');
       }
     }
   }
@@ -192,7 +194,7 @@ class FinancialManager {
         // Save report to database
         await dbAPI.db.insert('reports', reportData);
       } catch (error) {
-        console.error("Error saving yearly report to database:", error);
+        this.logger.error(`Error saving yearly report to database: ${error.message}`, 'DATABASE');
       }
     }
   }
@@ -230,7 +232,7 @@ class FinancialManager {
         return new Date(parseInt(dateString), 0, 1).toISOString();
       }
     } catch (error) {
-      console.error("Error formatting report date:", error);
+      this.logger.error(`Error formatting report date: ${error.message}`, 'UTILITY');
     }
     
     // Default fallback
@@ -292,7 +294,7 @@ class FinancialManager {
           this.game.state.player.cash -= transaction.amount;
         }
       } catch (error) {
-        console.error("Error recording transaction in database:", error);
+        this.logger.error(`Error recording transaction in database: ${error.message}`, 'DATABASE');
         // Fallback to in-memory transaction recording
         return this.transactionManager.recordTransaction(transaction);
       }
@@ -322,7 +324,7 @@ class FinancialManager {
         // Query database
         return await dbAPI.transaction.getTransactions(venueId, options);
       } catch (error) {
-        console.error("Error fetching transactions from database:", error);
+        this.logger.error(`Error fetching transactions from database: ${error.message}`, 'DATABASE');
         // Fallback to in-memory
         return this.transactionManager.getTransactions(venueId, startDate, endDate, category);
       }
@@ -345,7 +347,7 @@ class FinancialManager {
       
       return new Date(year, month, day, hour, minute).toISOString();
     } catch (error) {
-      console.error("Error converting game date:", error);
+      this.logger.error(`Error converting game date: ${error.message}`, 'UTILITY');
       return new Date().toISOString();
     }
   }
@@ -373,7 +375,7 @@ class FinancialManager {
           try {
             content = JSON.parse(record.content || '{}');
           } catch (e) {
-            console.error("Error parsing report content:", e);
+            this.logger.error(`Error parsing report content: ${e.message}`, 'DATABASE');
           }
           
           return {
@@ -384,7 +386,7 @@ class FinancialManager {
           };
         });
       } catch (error) {
-        console.error("Error fetching reports from database:", error);
+        this.logger.error(`Error fetching reports from database: ${error.message}`, 'DATABASE');
         // Fallback to in-memory
         return this.reportingManager.getReports(reportType);
       }
@@ -401,7 +403,7 @@ class FinancialManager {
         const summary = await dbAPI.transaction.getFinancialSummary(venueId, period);
         return summary.profitMargin;
       } catch (error) {
-        console.error(`Error getting profit margin from database:`, error);
+        this.logger.error(`Error getting profit margin from database: ${error.message}`, 'DATABASE');
         // Fallback to in-memory
         return this.reportingManager.getProfitMargin(venueId, period);
       }
@@ -417,7 +419,7 @@ class FinancialManager {
         // Use InventoryDAO to analyze profitability
         return await dbAPI.inventory.analyzeInventoryProfitability(venueId);
       } catch (error) {
-        console.error(`Error calculating item profitability from database:`, error);
+        this.logger.error(`Error calculating item profitability from database: ${error.message}`, 'DATABASE');
         // Fallback to in-memory
         return this.revenueManager.calculateItemProfitability(venueId);
       }
@@ -434,7 +436,7 @@ class FinancialManager {
       try {
         return await dbAPI.transaction.getRevenueTrend(venueId, period, limit);
       } catch (error) {
-        console.error(`Error getting revenue trend from database:`, error);
+        this.logger.error(`Error getting revenue trend from database: ${error.message}`, 'DATABASE');
         // No direct in-memory fallback, return empty array
         return [];
       }
@@ -458,7 +460,7 @@ class FinancialManager {
       try {
         return await dbAPI.transaction.getFinancialSummary(venueId, period);
       } catch (error) {
-        console.error(`Error getting financial summary from database:`, error);
+        this.logger.error(`Error getting financial summary from database: ${error.message}`, 'DATABASE');
         // Fallback to in-memory
         const reports = this.reportingManager.getReports(period);
         const latestReport = reports.find(report => report.venueId === venueId);
@@ -512,7 +514,7 @@ class FinancialManager {
         
         return await dbAPI.db.query(query, [venueId, limit]);
       } catch (error) {
-        console.error(`Error getting top selling items from database:`, error);
+        this.logger.error(`Error getting top selling items from database: ${error.message}`, 'DATABASE');
         // Fallback to customer order system in memory
         if (this.game.customerManager && this.game.customerManager.orders) {
           return this.game.customerManager.orders.getMostPopularItems(venueId, 'all', limit);

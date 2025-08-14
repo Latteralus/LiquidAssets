@@ -2,10 +2,12 @@
 
 const time = require('../time');
 const { GAME_CONSTANTS, STAFF_TYPES } = require('../../config');
+const { createLogger } = require('../../utils/logger');
 
 class StaffBehavior {
   constructor(game) {
     this.game = game;
+    this.logger = createLogger(game);
   }
   
   /**
@@ -26,7 +28,7 @@ class StaffBehavior {
             allStaff = await this.game.dbAPI.staff.getAllStaff();
           }
         } catch (error) {
-          console.error('Error getting staff from database:', error);
+          this.logger.error(`Error getting staff from database: ${error.message}`, 'DATABASE');
           // Fall back to in-memory staff
           allStaff = this.game.state.staff || [];
         }
@@ -70,7 +72,7 @@ class StaffBehavior {
         }
       }
     } catch (error) {
-      console.error('Error updating staff:', error);
+      this.logger.error(`Error updating staff: ${error.message}`, 'STAFF');
     }
   }
   
@@ -129,7 +131,7 @@ class StaffBehavior {
         return this.updateStaffWorkingStatusInMemory(staffId, isWorking);
       }
     } catch (error) {
-      console.error(`Error updating working status for staff ${staffId}:`, error);
+      this.logger.error(`Error updating working status for staff ${staffId}: ${error.message}`, 'STAFF');
       return false;
     }
   }
@@ -149,7 +151,7 @@ class StaffBehavior {
       }
       return false;
     } catch (error) {
-      console.error(`Error updating staff working status in memory:`, error);
+      this.logger.error(`Error updating staff working status in memory: ${error.message}`, 'STAFF');
       return false;
     }
   }
@@ -242,7 +244,7 @@ class StaffBehavior {
         return this.updateStaffMoraleInMemory(staffId, newMorale);
       }
     } catch (error) {
-      console.error(`Error updating morale for staff ${staffId}:`, error);
+      this.logger.error(`Error updating morale for staff ${staffId}: ${error.message}`, 'STAFF');
       return false;
     }
   }
@@ -262,7 +264,7 @@ class StaffBehavior {
       }
       return false;
     } catch (error) {
-      console.error(`Error updating staff morale in memory:`, error);
+      this.logger.error(`Error updating staff morale in memory: ${error.message}`, 'STAFF');
       return false;
     }
   }
@@ -330,11 +332,11 @@ class StaffBehavior {
       }
       
       // Notify the player
-      this.logError(`${staffName} has quit due to low morale!`);
+      this.logger.error(`${staffName} has quit due to low morale!`, 'STAFF');
       
       return true;
     } catch (error) {
-      console.error(`Error handling staff quitting:`, error);
+      this.logger.error(`Error handling staff quitting: ${error.message}`, 'STAFF');
       return false;
     }
   }
@@ -351,14 +353,14 @@ class StaffBehavior {
       
       if (staff.personality.reliability < 0 && eventRoll < 0.3) {
         // Unreliable staff might not show up
-        this.logWarning(`${staff.name} didn't show up for their shift today.`);
+        this.logger.warning(`${staff.name} didn't show up for their shift today.`, 'STAFF');
         await this.updateStaffWorkingStatus(staff.id, false);
         return true;
       }
       
       if (staff.personality.creativity > 0 && staff.type === 'cook' && eventRoll < 0.4) {
         // Creative cook comes up with a special dish
-        this.logSuccess(`${staff.name} created a special dish that customers love!`);
+        this.logger.success(`${staff.name} created a special dish that customers love!`, 'STAFF');
         
         // Update venue stats (slightly increase popularity and customer satisfaction)
         if (this.game.state.currentVenue && staff.venue === this.game.state.currentVenue.id) {
@@ -420,7 +422,7 @@ class StaffBehavior {
       
       return false;
     } catch (error) {
-      console.error(`Error checking for staff events:`, error);
+      this.logger.error(`Error checking for staff events: ${error.message}`, 'STAFF');
       return false;
     }
   }
@@ -441,14 +443,14 @@ class StaffBehavior {
         return venueStaff.reduce((total, staff) => total + staff.wage, 0);
       }
     } catch (error) {
-      console.error(`Error getting staff cost for venue ${venueId}:`, error);
+      this.logger.error(`Error getting staff cost for venue ${venueId}: ${error.message}`, 'STAFF');
       
       // Fallback to calculating from in-memory staff
       try {
         const venueStaff = this.game.state.staff.filter(s => s.venue === venueId);
         return venueStaff.reduce((total, staff) => total + staff.wage, 0);
       } catch (fallbackError) {
-        console.error('Fallback for getting staff cost also failed:', fallbackError);
+        this.logger.error(`Fallback for getting staff cost also failed: ${fallbackError.message}`, 'STAFF');
         return 0;
       }
     }
@@ -473,7 +475,7 @@ class StaffBehavior {
         return totalMorale / venueStaff.length;
       }
     } catch (error) {
-      console.error(`Error getting average staff morale for venue ${venueId}:`, error);
+      this.logger.error(`Error getting average staff morale for venue ${venueId}: ${error.message}`, 'STAFF');
       
       // Fallback to calculating from in-memory staff
       try {
@@ -483,7 +485,7 @@ class StaffBehavior {
         const totalMorale = venueStaff.reduce((sum, staff) => sum + staff.morale, 0);
         return totalMorale / venueStaff.length;
       } catch (fallbackError) {
-        console.error('Fallback for getting average morale also failed:', fallbackError);
+        this.logger.error(`Fallback for getting average morale also failed: ${fallbackError.message}`, 'STAFF');
         return 50; // Default to neutral morale
       }
     }
@@ -501,48 +503,6 @@ class StaffBehavior {
     if (morale >= 40) return 'Fair';
     if (morale >= 20) return 'Poor';
     return 'Terrible';
-  }
-  
-  // Logging helpers with NotificationManager integration
-  
-  logInfo(message) {
-    if (this.game.notificationManager) {
-      this.game.notificationManager.info(message);
-    } else if (window.logToConsole) {
-      window.logToConsole(message, 'info');
-    } else {
-      console.log(message);
-    }
-  }
-  
-  logSuccess(message) {
-    if (this.game.notificationManager) {
-      this.game.notificationManager.success(message);
-    } else if (window.logToConsole) {
-      window.logToConsole(message, 'success');
-    } else {
-      console.log(message);
-    }
-  }
-  
-  logWarning(message) {
-    if (this.game.notificationManager) {
-      this.game.notificationManager.warning(message);
-    } else if (window.logToConsole) {
-      window.logToConsole(message, 'warning');
-    } else {
-      console.warn(message);
-    }
-  }
-  
-  logError(message) {
-    if (this.game.notificationManager) {
-      this.game.notificationManager.error(message);
-    } else if (window.logToConsole) {
-      window.logToConsole(message, 'error');
-    } else {
-      console.error(message);
-    }
   }
 }
 

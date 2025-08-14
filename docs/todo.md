@@ -91,9 +91,11 @@
 
 ### 5. Code Duplication and Common Utilities
 
-1. **Logging Duplications**: ⚠️ NEEDS INTEGRATION
+1. **Logging Duplications**: 🟠 IN PROGRESS
    - ✅ Created `js/utils/logger.js` centralized utility
-   - Need to replace all custom logging with the centralized implementation
+   - Integration is ongoing.
+   - **Completed**: `financialManager.js`
+   - **In Progress**: `staffBehavior.js`
    - Estimated 200-250 lines of code reduction
 
 2. **Database Operation Patterns**: ⚠️ NEEDS INTEGRATION
@@ -200,7 +202,9 @@
 - [x] Create js/utils/performanceMonitor.js for optimization
 
 #### Phase 3: Integration with Modules
-- [ ] Integrate logger.js with all modules using logging
+- [/] Integrate logger.js with all modules using logging
+  - `financialManager.js` (complete)
+  - `staffBehavior.js` (in progress)
 - [ ] Integrate dbUtils.js with all database operations
 - [ ] Integrate stateMachine.js with behavior modules
 - [ ] Integrate validator.js with validation logic
@@ -242,7 +246,7 @@
    - Create database entity relationship diagrams
 
 2. **Error Logging**
-   - Complete transition to centralized logger
+   - Complete transition to centralized logger (in progress)
    - Implement comprehensive error telemetry
    - Add crash recovery mechanisms
 
@@ -257,6 +261,11 @@
    - Ensure clean separation of concerns
 
 ## Recent Accomplishments
+
+1. **Logger Integration Started**
+   - Began integration of the centralized `logger.js` utility.
+   - Refactored `financialManager.js` to use the new logger.
+   - Started refactoring `staffBehavior.js`.
 
 1. **Centralized Time Management**
    - Created comprehensive time.js module for consistent time handling
