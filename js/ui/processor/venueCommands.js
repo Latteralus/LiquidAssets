@@ -1,6 +1,9 @@
 // js/ui/processor/venueCommands.js
 // Handles venue-related commands for managing venues and their settings
 
+const validator = require('../../utils/validator');
+const formatter = require('../../utils/formatter');
+
 /**
  * VenueCommands - Module for processing venue-related commands
  * @param {Object} game - Reference to the game instance
@@ -89,20 +92,25 @@ class VenueCommands {
         return false;
       }
   
-      const name = args[0];
+      const name = validator.sanitizeString(args[0], 1, 50, '');
       const type = args[1];
       const city = args[2];
-  
+
+      if (!name) {
+        this.game.notificationManager.error("Venue name must be 1-50 characters.");
+        return false;
+      }
+
       // Validate venue type
       const validTypes = ['Bar', 'Nightclub', 'Restaurant', 'Fast Food'];
-      if (!validTypes.includes(type)) {
+      if (validator.validateEnum(type, validTypes, null) === null) {
         this.game.notificationManager.error(`Invalid venue type. Choose from: ${validTypes.join(', ')}`);
         return false;
       }
-  
+
       // Validate city
       const validCities = ['London', 'Berlin', 'Paris', 'Madrid', 'Rome'];
-      if (!validCities.includes(city)) {
+      if (validator.validateEnum(city, validCities, null) === null) {
         this.game.notificationManager.error(`Invalid city. Choose from: ${validCities.join(', ')}`);
         return false;
       }
@@ -254,7 +262,7 @@ class VenueCommands {
         );
   
         if (success) {
-          this.game.notificationManager.success(`Operating hours set to ${openingHour}:00-${closingHour}:00`);
+          this.game.notificationManager.success(`Operating hours set to ${formatter.formatTime(openingHour)}-${formatter.formatTime(closingHour)}`);
           return true;
         } else {
           this.game.notificationManager.error("Failed to set venue hours. Check city regulations.");
@@ -395,7 +403,7 @@ class VenueCommands {
           if (fee === 0) {
             this.game.notificationManager.success(`Entrance fee removed - entry is now free`);
           } else {
-            this.game.notificationManager.success(`Entrance fee set to €${fee.toFixed(2)}`);
+            this.game.notificationManager.success(`Entrance fee set to ${formatter.formatCurrency(fee)}`);
           }
           
           // Provide feedback based on venue type and fee amount
@@ -502,23 +510,23 @@ class VenueCommands {
       
       this.game.notificationManager.info(`=== ${venue.name} Status ===`);
       this.game.notificationManager.info(`Type: ${venue.type} | Size: ${venue.size} | City: ${venue.city}`);
-      this.game.notificationManager.info(`Hours: ${venue.settings.openingHour}:00-${venue.settings.closingHour}:00`);
-      this.game.notificationManager.info(`Entrance Fee: €${venue.settings.entranceFee.toFixed(2)}`);
-      this.game.notificationManager.info(`Music: ${venue.settings.musicVolume}% | Lighting: ${venue.settings.lightingLevel}%`);
+      this.game.notificationManager.info(`Hours: ${formatter.formatTime(venue.settings.openingHour)}-${formatter.formatTime(venue.settings.closingHour)}`);
+      this.game.notificationManager.info(`Entrance Fee: ${formatter.formatCurrency(venue.settings.entranceFee)}`);
+      this.game.notificationManager.info(`Music: ${formatter.formatPercent(venue.settings.musicVolume, 0)} | Lighting: ${formatter.formatPercent(venue.settings.lightingLevel, 0)}`);
       this.game.notificationManager.info(`Customer Capacity: ${venue.settings.customerCapacity}`);
-      
+
       this.game.notificationManager.info('--- Statistics ---');
-      this.game.notificationManager.info(`Popularity: ${venue.stats.popularity.toFixed(1)}%`);
-      this.game.notificationManager.info(`Cleanliness: ${venue.stats.cleanliness.toFixed(1)}%`);
-      this.game.notificationManager.info(`Atmosphere: ${venue.stats.atmosphere.toFixed(1)}%`);
-      this.game.notificationManager.info(`Service Quality: ${venue.stats.serviceQuality.toFixed(1)}%`);
+      this.game.notificationManager.info(`Popularity: ${formatter.formatPercent(venue.stats.popularity)}`);
+      this.game.notificationManager.info(`Cleanliness: ${formatter.formatPercent(venue.stats.cleanliness)}`);
+      this.game.notificationManager.info(`Atmosphere: ${formatter.formatPercent(venue.stats.atmosphere)}`);
+      this.game.notificationManager.info(`Service Quality: ${formatter.formatPercent(venue.stats.serviceQuality)}`);
       this.game.notificationManager.info(`Total Customers Served: ${venue.stats.totalCustomersServed}`);
-      this.game.notificationManager.info(`Customer Satisfaction: ${venue.stats.customerSatisfaction.toFixed(1)}%`);
-      
+      this.game.notificationManager.info(`Customer Satisfaction: ${formatter.formatPercent(venue.stats.customerSatisfaction)}`);
+
       this.game.notificationManager.info('--- Finances ---');
-      this.game.notificationManager.info(`Daily Revenue: €${venue.finances.dailyRevenue.toFixed(2)}`);
-      this.game.notificationManager.info(`Daily Expenses: €${venue.finances.dailyExpenses.toFixed(2)}`);
-      this.game.notificationManager.info(`Monthly Rent: €${venue.finances.rentPerMonth.toFixed(2)}`);
+      this.game.notificationManager.info(`Daily Revenue: ${formatter.formatCurrency(venue.finances.dailyRevenue)}`);
+      this.game.notificationManager.info(`Daily Expenses: ${formatter.formatCurrency(venue.finances.dailyExpenses)}`);
+      this.game.notificationManager.info(`Monthly Rent: ${formatter.formatCurrency(venue.finances.rentPerMonth)}`);
       
       return true;
     }

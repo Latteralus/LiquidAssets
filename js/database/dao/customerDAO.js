@@ -231,6 +231,44 @@ class CustomerDAO {
   }
 
   /**
+   * Batch updates multiple customer visits
+   * @param {Array<{id: string|number, updates: Object}>} updates - Array of update objects
+   * @returns {Promise<number>} Number of successfully updated records
+   */
+  async batchUpdateVisits(updates) {
+    if (!updates || updates.length === 0) return 0;
+
+    let successCount = 0;
+
+    for (const { id, updates: visitData } of updates) {
+      if (!id) continue;
+      try {
+        await this.updateVisit(id, visitData);
+        successCount++;
+      } catch (error) {
+        console.error(`Error in batchUpdateVisits for visit ${id}:`, error);
+      }
+    }
+
+    return successCount;
+  }
+
+  /**
+   * Deletes all active (non-completed) visits for a venue
+   * @param {string|number} venueId - The venue ID
+   * @returns {Promise<number>} Number of deleted records
+   */
+  async clearActiveVisits(venueId) {
+    try {
+      const query = `DELETE FROM customer_visits WHERE venue_id = ? AND status = 'active'`;
+      return await this.db.run(query, [venueId]);
+    } catch (error) {
+      console.error(`Error clearing active visits for venue ${venueId}:`, error);
+      throw error;
+    }
+  }
+
+  /**
    * Maps a database record to a customer visit object
    * @private
    * @param {Object} record - The database record

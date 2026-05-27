@@ -95,7 +95,7 @@ liquidassets/
     │   │   ├── transactionDAO.js  # Financial transaction data access
     │   │   ├── inventoryDAO.js    # Inventory data access
     │   │   ├── settingsDAO.js     # Game settings data access
-    │   │   └── cityDAO.js         # City data access
+    │   │   └── cityDAO.js         # City data access (popularity, regulations)
     │   └── services/             # Service layer
     │       ├── index.js           # Exports all services
     │       ├── venueService.js    # Venue-related business logic

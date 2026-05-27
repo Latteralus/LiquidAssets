@@ -74,8 +74,8 @@
 1. **Over-Reliance on Console Logs**: ✅ FIXED
    - Implemented NotificationManager with rich functionality
    - Added categorized, filterable notifications
-   - Provided clear migration path from window.logToConsole
-   - Added notification detail view
+   - Removed last remaining `window.logToConsole` call in uiManager.js (options button)
+   - All modules now use notificationManager or logger.js
 
 2. **Incomplete Rendering System**: ✅ FIXED
    - Implemented comprehensive modular rendering system
@@ -91,35 +91,39 @@
 
 ### 5. Code Duplication and Common Utilities
 
-1. **Logging Duplications**: ⚠️ NEEDS INTEGRATION
+1. **Logging Duplications**: ✅ INTEGRATED (manager layer)
    - ✅ Created `js/utils/logger.js` centralized utility
-   - Need to replace all custom logging with the centralized implementation
-   - Estimated 200-250 lines of code reduction
+   - ✅ Integrated in staffManager, customerManager, cityManager, eventManager, venueManager
+   - Still needed: command processors, render modules (lower priority — they use notificationManager instead)
 
-2. **Database Operation Patterns**: ⚠️ NEEDS INTEGRATION
+2. **Database Operation Patterns**: ✅ INTEGRATED (manager layer)
    - ✅ Created `js/database/dbUtils.js` centralized utility
-   - Need to standardize database access and fallback patterns
-   - Estimated 150-200 lines of code reduction
+   - ✅ Integrated in staffManager, customerManager, cityManager, eventManager
+   - Still needed: remaining managers and service layer
 
-3. **Validation Logic**: ⚠️ NEEDS INTEGRATION
+3. **Validation Logic**: ✅ INTEGRATED (UI command processors)
    - ✅ Created `js/utils/validator.js` centralized utility
-   - Need to replace repeated validation code in multiple modules
-   - Estimated 200-300 lines of code reduction
+   - ✅ `validateEnum` replaces `.includes()` checks in venueCommands, inventoryCommands
+   - ✅ `sanitizeString` applied to user-provided venue names
+   - ✅ `validateInteger` used for game speed validation in gameCommands
+   - Still needed: DAO files and service layer
 
-4. **Formatting Functions**: ⚠️ NEEDS INTEGRATION
+4. **Formatting Functions**: ✅ INTEGRATED (UI command processors + uiManager)
    - ✅ Created `js/utils/formatter.js` centralized utility
-   - Need to replace various formatting code throughout the codebase
-   - Estimated 250-350 lines of code reduction
+   - ✅ `formatCurrency`, `formatPercent`, `formatTime`, `formatRating` used across all 5 command processors and uiManager
+   - Eliminated all inline `€${x.toFixed(2)}` and `${x.toFixed(1)}%` patterns from UI layer
+   - Still needed: render modules, financial manager internals
 
 5. **Random Data Generation**: ⚠️ NEEDS INTEGRATION
    - ✅ Created `js/utils/randomGenerator.js` centralized utility
    - Need to replace random generation code in multiple modules
    - Estimated 150-200 lines of code reduction
 
-6. **Entity State Management**: ⚠️ NEEDS INTEGRATION
+6. **Entity State Management**: ✅ PARTIALLY INTEGRATED
    - ✅ Created `js/utils/stateMachine.js` centralized utility
-   - Need to replace custom state tracking in behavior modules
-   - Estimated 300-400 lines of code reduction
+   - ✅ Integrated into uiManager.js: `menu → playing ↔ paused` state machine replaces manual boolean flags
+   - Still needed: customerBehavior.js, staffBehavior.js (high value targets)
+   - Estimated 300-400 lines remaining
 
 7. **DOM Manipulation**: ⚠️ NEEDS INTEGRATION
    - ✅ Created `js/utils/domUtils.js` centralized utility
@@ -165,10 +169,10 @@
 - [x] Update staffManager.js with database integration
 - [x] Create time.js for centralized time management
 - [x] Create names.js for centralized name generation
-- [ ] Update customerManager.js to use CustomerDAO
-- [ ] Create cityDAO.js and update cityManager.js
-- [ ] Update eventManager.js to persist events in database
-- [ ] Update command processors to use database layer
+- [x] Update customerManager.js to use CustomerDAO (added batchUpdateVisits to CustomerDAO; migration_2.js adds customer_visits table)
+- [x] Create cityDAO.js and update cityManager.js (full database integration with logger, eventBus, and async regulation updates)
+- [x] Update eventManager.js to persist events in database (replaced window.logToConsole with logger; events load/save to DB; cityManager.updateCityPopularity/updateRegulation called on city events)
+- [x] Update command processors: integrated validator + formatter into all 5 processors; uiManager uses StateMachine + async DB state refresh; gameCommands.js missing module.exports fixed
 - [ ] Implement transaction handling for all game operations
 - [ ] Create performance optimization strategies
 - [ ] Add query caching where appropriate
@@ -200,39 +204,40 @@
 - [x] Create js/utils/performanceMonitor.js for optimization
 
 #### Phase 3: Integration with Modules
-- [ ] Integrate logger.js with all modules using logging
-- [ ] Integrate dbUtils.js with all database operations
-- [ ] Integrate stateMachine.js with behavior modules
-- [ ] Integrate validator.js with validation logic
-- [ ] Integrate formatter.js with UI and reporting
-- [ ] Integrate remaining utilities as appropriate
+- [x] Integrate logger.js — customerManager, cityManager, eventManager, staffManager, others
+- [x] Integrate dbUtils.js — customerManager, cityManager, eventManager, staffManager
+- [x] Integrate validator.js — all 5 UI command processors (validateEnum, sanitizeString, validateInteger)
+- [x] Integrate formatter.js — all 5 UI command processors + uiManager (formatCurrency, formatPercent, formatTime, formatRating)
+- [x] Integrate stateMachine.js — uiManager (menu/playing/paused UI state machine)
+- [ ] Integrate stateMachine.js with behavior modules (customerBehavior, staffBehavior) — high value, not yet started
+- [ ] Integrate domUtils.js with render modules
+- [ ] Integrate remaining utilities (randomGenerator, idGenerator, eventBus, dataStructures, configLoader, performanceMonitor)
 
 ## Next Steps Priority
 
-1. **Integrate Core Utility Files**
-   - Start integration with highest priority modules
-   - Begin with logger.js, dbUtils.js, and stateMachine.js
-   - Measure code reduction and performance impact
+1. **Integrate stateMachine.js into behavior modules**
+   - Target: `customerBehavior.js` and `staffBehavior.js` (highest code reduction potential: 300-400 lines)
+   - Replace custom state tracking with StateMachine class instances
+   - Use existing state definitions (entering, seated, ordering, eating, drinking, paying, leaving)
 
-2. **Complete Database-Centric Architecture Shift**
-   - Remove in-memory fallbacks from all database operations
-   - Implement proper error handling for database failures
-   - Create clear data flow patterns from database to UI
+2. **Integrate domUtils.js into render modules**
+   - Target: `uiManager.js`, `renderEngine.js`, `notificationManager.js`
+   - Replace direct `document.createElement` / `style` manipulation with domUtils helpers
+   - Estimated 250-350 lines of code reduction
 
-3. **Complete Customer System Database Integration**
-   - Update customerManager.js to use CustomerDAO
-   - Integrate with stateMachine.js for customer behavior
-   - Implement database-driven customer lifecycle
+3. **Implement transaction handling for all game operations**
+   - Wrap multi-step DB writes (hire staff, create venue, financial period close) in transactions
+   - Use `withTransaction` from dbUtils.js
 
-4. **Implement City Database Integration**
-   - Create cityDAO.js
-   - Update cityManager.js to use cityDAO
-   - Implement database-driven city regulations
+4. **Create Phase 5 test suite**
+   - Unit tests for all DAOs
+   - Integration tests for service layer
+   - Regression tests for command processors
 
-5. **Enhance Event System with Utilities**
-   - Update eventManager.js to use stateMachine.js and eventBus.js
-   - Persist events in database for continuity
-   - Implement proper event prioritization and handling
+5. **Integrate remaining utilities**
+   - `randomGenerator.js` → staffGenerator, customerGenerator, venueCreator
+   - `eventBus.js` → replace direct manager cross-calls
+   - `dataStructures.js` → financial calculations, inventory operations
 
 ## Technical Debt to Address
 
@@ -294,4 +299,11 @@
    - Added JSDoc documentation to all utility functions
    - Estimated code reduction of 15-30% (760-1770 lines) upon integration
 
-The project has made significant progress with the implementation of all planned utility modules. All 13 utility files are now created with comprehensive functionality to reduce code duplication. The next major focus is integrating these utilities with the codebase, starting with the highest priority modules (CustomerManager, CityManager, and EventManager). This integration, combined with the database-centric architecture shift, will result in a more robust and maintainable codebase.
+7. **Utility Integration: UI Layer** (Phase 3 partial completion)
+   - Integrated `validator.js` into all 5 command processors — `validateEnum`, `sanitizeString`, `validateInteger` replace manual checks
+   - Integrated `formatter.js` into all 5 command processors + uiManager — `formatCurrency`, `formatPercent`, `formatTime`, `formatRating` eliminate all inline `€${x.toFixed(2)}` patterns
+   - Integrated `stateMachine.js` into uiManager — `menu/playing/paused` state machine replaces `menuVisible` boolean and manual `gamePaused` flag; F9 key and `toggleMenu` are now state-machine-driven
+   - Fixed uiManager.js: removed last `window.logToConsole` call (options button now uses notificationManager); `updateDisplay()` is async with 5-second throttled DB refresh via `game.dbAPI.venue.getById()`; cash display uses `formatCurrency`, morale/popularity use `formatRating`
+   - Fixed `gameCommands.js`: added missing `module.exports = GameCommands`
+
+The UI command layer is now fully integrated with the centralized utility modules. The next focus is bringing the same utility integration to behavior modules (stateMachine in customerBehavior/staffBehavior) and the render layer (domUtils).

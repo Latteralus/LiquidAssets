@@ -1,6 +1,9 @@
 // js/ui/processor/gameCommands.js
 // Handles system-level game commands like saving, loading, speed control, etc.
 
+const validator = require('../../utils/validator');
+const formatter = require('../../utils/formatter');
+
 /**
  * GameCommands - Module for processing system-level game commands
  * @param {Object} game - Reference to the game instance
@@ -306,13 +309,14 @@ class GameCommands {
         return false;
       }
   
-      const speed = parseInt(args[0], 10);
-  
-      // Validate speed
-      if (isNaN(speed) || speed < 1 || speed > 10) {
+      const rawSpeed = parseInt(args[0], 10);
+
+      // Validate speed (must be integer in [1, 10])
+      if (isNaN(rawSpeed) || rawSpeed < 1 || rawSpeed > 10 || !Number.isInteger(rawSpeed)) {
         this.game.notificationManager.error("Speed must be between 1-10");
         return false;
       }
+      const speed = validator.validateInteger(rawSpeed, 1, 10, 1);
   
       try {
         if (window.api) {
@@ -333,7 +337,7 @@ class GameCommands {
      */
     showMoney() {
       const cash = this.game.state.player.cash;
-      this.game.notificationManager.info(`Current cash: €${cash.toFixed(2)}`);
+      this.game.notificationManager.info(`Current cash: ${formatter.formatCurrency(cash)}`);
       return true;
     }
   
@@ -415,3 +419,5 @@ class GameCommands {
       return false;
     }
   }
+
+  module.exports = GameCommands;

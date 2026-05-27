@@ -1,6 +1,8 @@
 // js/ui/processor/staffCommands.js
 // Handles staff-related commands for hiring, firing, and managing staff
 
+const formatter = require('../../utils/formatter');
+
 /**
  * StaffCommands - Module for processing staff-related commands
  * @param {Object} game - Reference to the game instance
@@ -91,16 +93,16 @@ class StaffCommands {
   
         this.game.notificationManager.info(`Available ${arg} candidates:`);
         staffPool.forEach((staff, index) => {
-          this.game.notificationManager.info(`${index + 1}. ${staff.name} - €${staff.wage}/week - ID: ${staff.id}`);
-          
+          this.game.notificationManager.info(`${index + 1}. ${staff.name} - ${formatter.formatCurrency(staff.wage)}/week - ID: ${staff.id}`);
+
           // Display key skills
           const skillsText = Object.entries(staff.skills)
             .map(([skill, value]) => `${skill}: ${value}`)
             .join(', ');
-          
+
           this.game.notificationManager.info(`   Skills: ${skillsText}`);
         });
-        
+
         this.game.notificationManager.info(`Use 'hire <staff_id>' to hire a specific candidate.`);
         return true;
       }
@@ -229,13 +231,13 @@ class StaffCommands {
         members.forEach((member, index) => {
           const status = member.isWorking ? 'Working' : 'Off duty';
           
-          this.game.notificationManager.info(`${index + 1}. ${member.name} - €${member.wage}/week - ${status} - ID: ${member.id}`);
-          
+          this.game.notificationManager.info(`${index + 1}. ${member.name} - ${formatter.formatCurrency(member.wage)}/week - ${status} - ID: ${member.id}`);
+
           // Get average skill
-          const avgSkill = Object.values(member.skills).reduce((sum, val) => sum + val, 0) / 
+          const avgSkill = Object.values(member.skills).reduce((sum, val) => sum + val, 0) /
                           Object.values(member.skills).length;
-                          
-          this.game.notificationManager.info(`   Skill level: ${avgSkill.toFixed(1)} | Morale: ${member.morale.toFixed(1)}%`);
+
+          this.game.notificationManager.info(`   Skill level: ${avgSkill.toFixed(1)} | Morale: ${formatter.formatPercent(member.morale)}`);
         });
       });
       
@@ -273,17 +275,17 @@ class StaffCommands {
         this.game.notificationManager.info(`--- ${type.charAt(0).toUpperCase() + type.slice(1)}s ---`);
         
         members.forEach((staff, index) => {
-          this.game.notificationManager.info(`${index + 1}. ${staff.name} - €${staff.wage}/week - ID: ${staff.id}`);
-          
+          this.game.notificationManager.info(`${index + 1}. ${staff.name} - ${formatter.formatCurrency(staff.wage)}/week - ID: ${staff.id}`);
+
           // Display key skills
           const skillsText = Object.entries(staff.skills)
             .map(([skill, value]) => `${skill}: ${value}`)
             .join(', ');
-          
+
           this.game.notificationManager.info(`   Skills: ${skillsText}`);
         });
       });
-      
+
       this.game.notificationManager.info("Use 'hire <staff_id>' to hire a candidate.");
       
       return true;
@@ -384,11 +386,11 @@ class StaffCommands {
         if (success) {
           // Check if wage was increased or decreased
           if (newWage > staff.wage) {
-            this.game.notificationManager.success(`${staff.name}'s wage increased to €${newWage}/week. They seem happy about it.`);
+            this.game.notificationManager.success(`${staff.name}'s wage increased to ${formatter.formatCurrency(newWage)}/week. They seem happy about it.`);
           } else if (newWage < staff.wage) {
-            this.game.notificationManager.warning(`${staff.name}'s wage decreased to €${newWage}/week. They don't look pleased.`);
+            this.game.notificationManager.warning(`${staff.name}'s wage decreased to ${formatter.formatCurrency(newWage)}/week. They don't look pleased.`);
           } else {
-            this.game.notificationManager.info(`${staff.name}'s wage remains €${newWage}/week.`);
+            this.game.notificationManager.info(`${staff.name}'s wage remains ${formatter.formatCurrency(newWage)}/week.`);
           }
           return true;
         } else {
@@ -426,8 +428,8 @@ class StaffCommands {
   
       // Display staff details
       this.game.notificationManager.info(`=== ${staff.name} (${staff.type}) ===`);
-      this.game.notificationManager.info(`Wage: €${staff.wage}/week | Experience: ${staff.experience} years`);
-      this.game.notificationManager.info(`Morale: ${staff.morale.toFixed(1)}% | Status: ${staff.isWorking ? 'Working' : 'Off duty'}`);
+      this.game.notificationManager.info(`Wage: ${formatter.formatCurrency(staff.wage)}/week | Experience: ${staff.experience} years`);
+      this.game.notificationManager.info(`Morale: ${formatter.formatPercent(staff.morale)} | Status: ${staff.isWorking ? 'Working' : 'Off duty'}`);
       
       // Display skills
       this.game.notificationManager.info('--- Skills ---');
@@ -457,7 +459,7 @@ class StaffCommands {
         .join(', ');
       
       this.game.notificationManager.info(`Working days: ${workingDaysText}`);
-      this.game.notificationManager.info(`Working hours: ${staff.workingHours.start}:00 - ${staff.workingHours.end}:00`);
+      this.game.notificationManager.info(`Working hours: ${formatter.formatTime(staff.workingHours.start)}-${formatter.formatTime(staff.workingHours.end)}`);
       
       return true;
     }
